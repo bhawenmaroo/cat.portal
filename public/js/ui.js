@@ -6,6 +6,12 @@ export const clock = (s) => { s = Math.max(0, Math.round(s)); return `${String(M
 export const niceDate = (d, o = { day: 'numeric', month: 'short' }) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { ...o, timeZone: 'UTC' });
 export const pc = (x) => (x >= 99 ? x.toFixed(1) : String(Math.round(x)));
 
+export function dayProgress(done, total, title) {
+  const pct = total ? Math.round((100 * done) / total) : 0;
+  const msg = !total ? 'Nothing is planned today.' : done === total ? 'All done. Well done!' : `${done} of ${total} tasks done, ${total - done} to go`;
+  return `<section class="card day-progress ${total && done === total ? 'complete' : ''}"><div class="row between"><h2>${title}</h2><b>${pct}%</b></div><div class="progress-track" role="progressbar" aria-label="${title}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><p class="muted">${msg}</p></section>`;
+}
+
 let settle = null;
 export function ask({ title, body = '', yes, no = 'Cancel', danger = false }) {
   const d = document.getElementById('dialog');

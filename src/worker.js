@@ -136,6 +136,15 @@ const routes = {
     return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, url) });
   },
 
+  // Removes the account and everything saved under it. The password is asked again.
+  'POST /api/delete-account': async ({ req, db, url }) => {
+    const u = await currentUser(req, db), b = await body(req);
+    await throttle(db, `delete:${u.id}`, 10, 15);
+    if (!/^[0-9a-f]{64}$/.test(b.key || '') || !same(await sha(u.salt + b.key), u.key_hash)) throw new HttpError(403, 'Your password is not right.');
+    await db.batch(['DELETE FROM items WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(u.id)));
+    return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, url) });
+  },
+
   'GET /api/me': async ({ req, db }) => json({ user: publicUser(await currentUser(req, db)) }),
 
   // Every answer costs the owner money, so it takes an account and there are two daily limits.

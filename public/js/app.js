@@ -1,5 +1,6 @@
 import * as store from './store.js';
 import * as V from './views.js';
+import { boardView, keepDay } from './board.js';
 import { lobbyView, checkinView, readExam } from './exam.js';
 import * as player from './player.js';
 import { TASK, TOPIC } from './syllabus.js';
@@ -9,9 +10,9 @@ import { gwpiView, startClock, saveEssay } from './gwpi.js';
 import { keepReturn, returnTo, setTutor } from './tutor.js';
 
 const app = document.getElementById('app');
-const NAV = [['today', 'Today'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['exam', 'Exams'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review'], ['gwpi', 'GWPI']];
+const NAV = [['today', 'Today'], ['board', 'Board'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['exam', 'Exams'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review'], ['gwpi', 'GWPI']];
 const SYNC = { saved: 'Saved', saving: 'Saving…', offline: 'Saved on this device, will sync', loggedout: 'Log in again to sync', full: 'Device storage is full' };
-let cfg = null, filter = 'wrong', shownDay = V.today(), drawn = 0;
+let cfg = null, boardFilter = 'all', filter = 'wrong', shownDay = V.today(), drawn = 0;
 
 const theme = () => localStorage.getItem('cat:theme') || '';
 const applyTheme = () => { if (theme()) document.documentElement.dataset.theme = theme(); else delete document.documentElement.dataset.theme; };
@@ -26,7 +27,7 @@ async function render(keep = false) {
   const y = scrollY, focus = document.activeElement?.dataset?.focus, now = page || 'today';
   let html;
   try {
-    html = await ({ today: () => V.todayView(), plan: () => V.planView(arg), syllabus: () => V.syllabusView(), topic: () => V.topicView(arg), tests: () => V.testsView(), result: () => V.resultView(arg, filter), mistakes: () => V.mistakesView(), review: () => V.reviewView(arg), exam: () => (readExam(arg) ? checkinView(arg) : lobbyView()), gwpi: () => gwpiView(arg), settings: () => V.settingsView(theme()) }[now] || (() => '<div class="head"><h1>Page not found</h1><p><a href="#/today">Go to today</a></p></div>'))();
+    html = await ({ today: () => V.todayView(), board: () => boardView(boardFilter), plan: () => V.planView(arg), syllabus: () => V.syllabusView(), topic: () => V.topicView(arg), tests: () => V.testsView(), result: () => V.resultView(arg, filter), mistakes: () => V.mistakesView(), review: () => V.reviewView(arg), exam: () => (readExam(arg) ? checkinView(arg) : lobbyView()), gwpi: () => gwpiView(arg), settings: () => V.settingsView(theme()) }[now] || (() => '<div class="head"><h1>Page not found</h1><p><a href="#/today">Go to today</a></p></div>'))();
   } catch (e) { console.error(e); html = `<div class="head"><h1>This page could not be opened</h1><p>${esc(e.message)}</p></div>`; }
   if (mine !== drawn || player.active()) return;
   const cur = { topic: 'syllabus', result: 'tests' }[now] || now;
@@ -34,6 +35,7 @@ async function render(keep = false) {
   else app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><button type="button" class="link small" data-ask="general">Ask Claude</button><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
   // On a phone the menu scrolls sideways; keep the current page in sight.
   const nav = app.querySelector('.nav'), here = nav?.querySelector('[aria-current]'); if (here) nav.scrollLeft = here.offsetLeft + here.offsetWidth - nav.clientWidth + 12;
+  app.querySelector('main.page')?.classList.toggle('enter', !keep);
   if (keep) { scrollTo(0, y); if (focus) app.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else scrollTo(0, 0);
   if (now === 'result') board(mine);
   document.title = `${app.querySelector('h1')?.textContent || 'CAT 2027'} · CAT 2027 Portal`;
@@ -57,7 +59,8 @@ async function startTest(spec, task, prebuilt, opts) {
 }
 
 const acts = {
-  toggle: (b) => { const id = b.dataset.id; store.set('task:' + id, V.isDone(id) ? null : V.today()); render(true); },
+  toggle: (b) => { V.toggleTask(b.dataset.id, location.hash === '#/board'); render(true); },
+  boardfilter: (b) => { boardFilter = b.dataset.f; render(true); },
   start: (b) => startTest(b.dataset.spec, b.dataset.task),
   resume: () => player.resumeRun(afterTest),
   discard: async () => { if (await ask({ title: 'Discard this test?', body: '<p>Your answers in it will be lost.</p>', yes: 'Discard', danger: true })) { player.discard(); render(true); } },
@@ -105,7 +108,7 @@ document.addEventListener('click', (e) => {
   if (player.active()) return player.handle(e);
   const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act]?.(b);
 });
-document.addEventListener('toggle', (e) => { if (e.target.dataset?.topic) V.keepOpen(e.target.dataset.topic, e.target.open); }, true);
+document.addEventListener('toggle', (e) => { if (e.target.dataset?.topic) V.keepOpen(e.target.dataset.topic, e.target.open); if (e.target.dataset?.day) keepDay(e.target.dataset.day, e.target.open); }, true);
 
 const showCode = (code) => ask({ title: 'Save your recovery code', body: `<p>This is the only way back in if you forget your password. It is shown once.</p><p class="code-box">${code}</p>`, yes: 'I have saved it', no: '' });
 const home = async (to = returnTo()) => { history.replaceState(null, '', to?.hash || '#/today'); await render(); if (to) scrollTo(0, to.y); };
@@ -120,6 +123,10 @@ const forms = {
   signup: async (f) => { const c = await store.signup(f); await home(); await showCode(c); },
   reset: async (f) => { const c = await store.reset(f); await home(); await showCode(c); },
   password: async (f) => { const c = await store.changePassword(f.old, f.password); await render(true); await showCode(c); },
+  remove: async (f) => {
+    if (!(await ask({ title: 'Delete your account?', body: '<p>Your account and all your progress will be permanently deleted. This cannot be undone.</p>', yes: 'Delete account', danger: true }))) return;
+    await store.deleteAccount(f.password);
+  },
   chapter: (f) => startTest(`${f.kind}:${f.topic}:${f.n}`),
   external: (f) => { const secs = ['VARC', 'DILR', 'QA'].map((s) => ({ sec: s, score: +f[s] })), score = secs.reduce((a, s) => a + s.score, 0); store.set('attempt:x' + Date.now().toString(36), { kind: 'external', title: f.name.trim(), date: f.date, ts: Date.now(), secs, score, pct: f.pct === '' ? null : +f.pct }); render(true); },
   own: (f) => {
