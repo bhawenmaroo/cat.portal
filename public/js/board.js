@@ -21,7 +21,8 @@ export function boardView(filter = 'all') {
     const pct = Math.round((100 * x.done) / x.ids.length);
     return `<details class="card day-card" data-day="${x.d}" ${opened.get(x.d) ?? i < 7 ? 'open' : ''}><summary><span class="day-name">${x.d === t ? 'Today, ' : ''}${niceDate(x.d, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}</span><span class="day-count">${x.done} of ${x.ids.length} done · ${pct}%</span><span class="progress-track"><i style="width:${pct}%"></i></span></summary><ul class="tasks">${show.map((id) => taskRow(id, { note: note(id, x.d) })).join('')}</ul></details>`;
   }).join('');
-  return `<div class="head"><h1>Progress board</h1><p>See what you finished on each day. Tap a circle to mark or unmark a task. A new tick is recorded with today's date.</p></div>
+  return `<div class="head"><h1>Progress</h1><p>What you finished on each day. Tap a circle to tick or untick a task.</p></div>
+  <div class="row"><a class="btn ghost" href="#/review">Scores and weak topics</a></div>
   ${dayProgress(now.done, now.ids.length, "Today's progress")}
   <section class="tiles"><div class="tile"><b>${total}</b><span>${total === 1 ? 'task' : 'tasks'} completed</span></div><div class="tile"><b>${by.size}</b><span>${by.size === 1 ? 'day' : 'days'} with completed tasks</span></div><div class="tile"><b>${plural(streak(), 'day')}</b><span>current study streak</span></div></section>
   <div class="pick" role="group" aria-label="Show tasks">${FILTERS.map(([k, n]) => `<button data-act="boardfilter" data-f="${esc(k)}" aria-pressed="${k === filter}">${n}</button>`).join('')}</div>

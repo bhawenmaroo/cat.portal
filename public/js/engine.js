@@ -12,6 +12,8 @@ import { RC3 } from './data/rc3.js';
 import { RC4 } from './data/rc4.js';
 import { RC5 } from './data/rc5.js';
 import * as VA3 from './data/va3.js';
+import { CLOZE, JUMBLES4 } from './data/cloze.js';
+import { SUBS } from './data/subs.js';
 import { PAPERS, PAPER } from './data/papers.js';
 import { OMETS, SKILLS, FOUNDATION, ADVANCED } from './data/omet.js';
 import { REASON } from './data/reason.js';
@@ -22,11 +24,12 @@ const pairs = RC1.flatMap((p, i) => [p, RC2[i]]);
 export const RC = [...pairs.slice(0, 16), ...RC4, ...pairs.slice(16)];
 export const MOCK_RC = 24;                // passages kept for mocks 1-6
 export const FRESH_MOCKS = MOCK_RC / 4;
-const VA_MOCK = 2 * FRESH_MOCKS;          // of each verbal type, two per mock
+// Verbal ability in CAT 2026, and so in the mocks: two summaries, three para jumbles, three cloze paragraphs.
+const VA_NOW = { 'va-summary': 2, 'va-jumble': 3, 'va-cloze': 3 }, VA_BEFORE = ['va-jumble', 'va-odd', 'va-summary', 'va-place'];
 const PRACTICE_RC = [...RC.slice(MOCK_RC), ...RC3, ...RC5];
 // Kept items come first: 8 from the first bank, then 4 from the second.
 const bank = (a, b) => [...a.slice(0, 8), ...b.slice(0, 4), ...a.slice(8), ...b.slice(4)];
-const JUMBLES = bank(VA1.JUMBLES, [...VA2.JUMBLES2, ...VA3.JUMBLES3]), ODD = bank(VA1.ODD, [...VA2.ODD2, ...VA3.ODD3]), SUMMARIES = bank(VA1.SUMMARIES, [...VA2.SUMMARIES2, ...VA3.SUMMARIES3]);
+const JUMBLES = bank(VA1.JUMBLES, [...VA2.JUMBLES2, ...VA3.JUMBLES3, ...JUMBLES4]), ODD = bank(VA1.ODD, [...VA2.ODD2, ...VA3.ODD3]), SUMMARIES = bank(VA1.SUMMARIES, [...VA2.SUMMARIES2, ...VA3.SUMMARIES3]);
 const PLACES = bank(VA1.PLACES, VA2.PLACES2.flatMap((p, i) => [p, VA2.ENDINGS[i]]).concat(VA3.PLACES3));
 
 // Turn { a, w, f } into a finished question: four shuffled options, or a typed answer.
@@ -49,7 +52,10 @@ const sameSize = (list, right) => { const s = list.filter((x) => String(x).lengt
 function withOptions(R, q) {
   if (q.type === 'mc') return q;
   let right = String(q.a), wrong, text = q.q;
-  if (q.topic === 'va-jumble') {
+  if (q.topic === 'va-cloze') {
+    text = text.replace(CLOZE_ASK, 'Which set of words fits blanks 1 to 4? Each digit is the number of a word.');
+    const all = new Set(); while (all.size < 3) { const d = [...right], i = R.int(0, 3); d[i] = String((+d[i] % 4) + 1); if (R.int(0, 1)) { const j = (i + R.int(1, 3)) % 4; d[j] = String(((+d[j] + 1) % 4) + 1); } if (d.join('') !== right) all.add(d.join('')); } wrong = [...all];
+  } else if (q.topic === 'va-jumble') {
     text = text.replace('Type the correct order, for example 2413.', 'Choose the correct order.');
     const all = new Set(); while (all.size < 3) { const x = R.shuffle([1, 2, 3, 4]).join(''); if (x !== right) all.add(x); } wrong = [...all];
   } else if (q.topic === 'va-odd') {
@@ -79,7 +85,12 @@ function rcSet(R, p, only = null) {
   const ctx = p.text.split(/\n\n+/).map((t) => `<p>${t}</p>`).join(''), gid = `rc-${p.id}`;
   return p.qs.filter((q) => !only || q[0] === only).map(([topic, q, o, sol]) => finish(R, { sec: 'VARC', topic, lvl: 2, gid, title: p.title, ctx, prose: true }, { q, a: o[0], w: o.slice(1), sol }));
 }
+const CLOZE_ASK = 'Type the four numbers in order, for example 2413.';
 function vaQ(R, kind, i) {
+  if (kind === 'va-cloze') {
+    const [text, words, sol] = CLOZE[i % CLOZE.length], o = words.map((w) => R.shuffle(w));
+    return { sec: 'VARC', topic: kind, lvl: 2, type: 'tita', a: o.map((w, k) => w.indexOf(words[k][0]) + 1).join(''), sol: `The words are ${words.map((w) => `<b>${w[0]}</b>`).join(', ')}. ${sol}`, q: `Choose the best word for each numbered blank. ${CLOZE_ASK}<blockquote>${text.replace(/\((\d)\)/g, '<b>(____$1____)</b>')}</blockquote><table class="data cloze"><tbody>${o.map((w, k) => `<tr><th>Blank ${k + 1}</th>${w.map((x, n) => `<td>${n + 1}. ${x}</td>`).join('')}</tr>`).join('')}</tbody></table>` };
+  }
   if (kind === 'va-jumble') {
     const [s, sol] = JUMBLES[i % JUMBLES.length]; let order = R.shuffle([0, 1, 2, 3]);
     if (order.join('') === '0123') order = [2, 0, 3, 1];
@@ -101,9 +112,25 @@ function vaQ(R, kind, i) {
   return { sec: 'VARC', topic: kind, lvl: 2, type: 'mc', o: [1, 2, 3, 4].map((k) => `Blank (${k})`), a: gap - 1, sol, q: `Where does the sentence below best fit in the paragraph?<blockquote><b>Sentence:</b> ${x}</blockquote><blockquote>${body}</blockquote>` };
 }
 const ol = (a) => `<ol class="sentences">${a.map((s) => `<li>${s}</li>`).join('')}</ol>`;
-const VA_SIZE = { 'va-jumble': JUMBLES.length, 'va-odd': ODD.length, 'va-summary': SUMMARIES.length, 'va-place': PLACES.length };
+const VA_SIZE = { 'va-cloze': CLOZE.length, 'va-jumble': JUMBLES.length, 'va-odd': ODD.length, 'va-summary': SUMMARIES.length, 'va-place': PLACES.length };
+// Items kept for mocks 1-6 come first in each bank. Everything after them is for practice.
+const kept = (k) => (VA_NOW[k] || 0) * FRESH_MOCKS;
+const free = (k) => [...Array(VA_SIZE[k]).keys()].slice(kept(k));
 
 // `own` are questions the user imported.
+// Questions on one concept first, at most four of each pattern, then a mix from the same topic.
+export const SUB_EACH = 4;
+export const subShare = (topic, i, n) => { const s = SUBS[topic]?.[i]; return !s ? n : TOPIC[topic].sec === 'DILR' ? n : Math.min(n, s.length * SUB_EACH); };
+function subQuestions(topic, i, n, seed, own) {
+  const only = SUBS[topic]?.[i], R = rng(seed), sec = TOPIC[topic].sec; if (!only) return topicQuestions(topic, n, seed, own);
+  const out = [], seen = new Set(), add = (q) => { if (!seen.has(q.q)) { seen.add(q.q); out.push(q); } };
+  if (sec === 'DILR') { for (let k = 0; out.length < n && k < 40; k++) dilrSet(R, topic, 5, only[k % only.length]).forEach((q) => out.push(q)); return out; }
+  const own4 = subShare(topic, i, n), easy = [...only].sort((a, b) => QUANT[topic][a][0] - QUANT[topic][b][0]);
+  for (let k = 0; out.length < own4 && k < n * 12; k++) add(quantQ(R, topic, easy[k % easy.length]));
+  const rest = R.shuffle(QUANT[topic].map((_, k) => k).filter((k) => !only.includes(k)));
+  for (let k = 0; out.length < n && k < n * 12; k++) add(quantQ(R, topic, rest[k % rest.length]));
+  return out;
+}
 export function topicQuestions(topic, n, seed, own = [], hard = false) {
   const R = rng(seed), sec = TOPIC[topic].sec; if (sec === 'OMET') return ometTopic(R, topic, n);
   const mine = R.shuffle(own.filter((q) => q.topic === topic));
@@ -125,7 +152,7 @@ export function topicQuestions(topic, n, seed, own = [], hard = false) {
     for (const p of pool) if (out.length < n) out.push(...rcSet(R, p));
   } else {
     out = mine.slice(0, Math.ceil(n / 3));
-    const all = R.shuffle([...Array(VA_SIZE[topic]).keys()].slice(VA_MOCK));
+    const all = R.shuffle(free(topic));
     for (const i of all) if (out.length < n) out.push(vaQ(R, topic, i));
   }
   return out;
@@ -155,7 +182,7 @@ function varcSection(R, n) {
   // Mocks 1-6 have passages found nowhere else in the portal; later mocks draw on the whole bank.
   // Sectionals (n = 0) use only the practice pool, so they never give a mock away.
   const fresh = n >= 1 && n <= FRESH_MOCKS, rc = fresh ? RC.slice((n - 1) * 4, n * 4) : R.sample(n ? [...RC, ...RC3, ...RC5] : PRACTICE_RC, 4);
-  const va = Object.keys(VA_SIZE).flatMap((k) => (fresh ? [2 * n - 2, 2 * n - 1] : R.sample([...Array(VA_SIZE[k]).keys()].slice(n ? 0 : VA_MOCK), 2)).map((i) => vaQ(R, k, i)));
+  const va = Object.entries(VA_NOW).flatMap(([k, c]) => (fresh ? Array.from({ length: c }, (_, i) => c * (n - 1) + i) : R.sample(n ? [...Array(VA_SIZE[k]).keys()] : free(k), c)).map((i) => vaQ(R, k, i)));
   return [...rc.flatMap((p) => rcSet(R, p)), ...R.shuffle(va)];
 }
 // ---------- shorter exams ----------
@@ -164,7 +191,7 @@ export const MODULES = {
   arithmetic: ['Arithmetic', 'QA', 20, 40, 40], algebra: ['Algebra', 'QA', 20, 40, 40], number: ['Number system', 'QA', 20, 40, 40], geometry: ['Geometry', 'QA', 20, 40, 40], modern: ['Modern maths', 'QA', 15, 30, 40],
   di: ['Data interpretation', 'DILR', 20, 40, 40], lr: ['Logical reasoning', 'DILR', 20, 40, 40], reading: ['Reading comprehension', 'VARC', 16, 35, 10], verbal: ['Verbal ability', 'VARC', 16, 25, 10],
 };
-const verbal = (R, each) => R.shuffle(Object.keys(VA_SIZE).flatMap((k) => R.sample([...Array(VA_SIZE[k]).keys()].slice(VA_MOCK), each).map((i) => vaQ(R, k, i))));
+const verbal = (R, each) => R.shuffle(['va-cloze', 'va-jumble', 'va-summary', 'va-place'].flatMap((k) => R.sample(free(k), each).map((i) => vaQ(R, k, i))));
 function moduleQuestions(R, key) {
   const [name, sec, n] = MODULES[key];
   if (key === 'reading') return R.sample(PRACTICE_RC, n / 4).flatMap((p) => rcSet(R, p));
@@ -192,9 +219,9 @@ function yearPart(R, kind, n, year) {
   if (kind === 'QA') return quantSection(R, n);
   if (kind === 'VARC') {
     const before = PAPERS.filter((p) => p.year < year).reduce((a, p) => a + passagesFor(p.sections.flatMap((s) => s.parts).find((x) => x[0] === 'VARC')[1]), 0);
-    const k = passagesFor(n), rc = Array.from({ length: k }, (_, i) => rcSet(R, YEAR_RC[(before + i) % YEAR_RC.length])).flat(), kinds = Object.keys(VA_SIZE);
-    const pool = Object.fromEntries(kinds.map((x) => [x, R.shuffle([...Array(VA_SIZE[x]).keys()].slice(VA_MOCK))]));
-    return [...rc, ...R.shuffle(Array.from({ length: n - rc.length }, (_, i) => { const x = kinds[i % 4]; return vaQ(R, x, pool[x][i >> 2]); }))];
+    const k = passagesFor(n), rc = Array.from({ length: k }, (_, i) => rcSet(R, YEAR_RC[(before + i) % YEAR_RC.length])).flat(), kinds = year === 2026 ? ['va-jumble', 'va-cloze', 'va-summary', 'va-jumble', 'va-cloze', 'va-summary', 'va-jumble', 'va-cloze'] : VA_BEFORE;
+    const pool = Object.fromEntries(kinds.map((x) => [x, R.shuffle(free(x))]));
+    return [...rc, ...R.shuffle(Array.from({ length: n - rc.length }, (_, i) => { const x = kinds[i % kinds.length]; return vaQ(R, x, pool[x].pop()); }))];
   }
   const all = Object.keys(DILR), di = R.shuffle(all.filter((t) => t.startsWith('di-'))), lr = R.shuffle(all.filter((t) => t.startsWith('lr-')));
   const fives = n % 5 === 0 ? n / 5 : n % 4, sets = fives + (n - 5 * fives) / 4, half = Math.min(4, Math.floor(sets / 2));
@@ -245,7 +272,7 @@ function ometPart(R, kind, n, key, no) {
     case 'cases': return deal(fixed(CASES, key), no, n / 3).flatMap((c) => caseQs(R, c));
     case 'english': { const v = Math.ceil(n * 0.45), g = Math.ceil(n * 0.35); return [...from(WORDS.flatMap((_, i) => [[i, 0], [i, 1]]), wordQ, v, 'w'), ...from(GRAMMAR, FIXED.grammar, g, 'g'), ...from(PAIRS.flatMap((p, k) => p[1].map((_, i) => [k, i])), pairQ, n - v - g, 'p')]; }
     case 'rc': return deal(rcOrder(key), no, n / 4).flatMap((p) => rcSet(R, p));
-    case 'va': return Object.keys(VA_SIZE).flatMap((k) => deal(rng(key + k).shuffle([...Array(VA_SIZE[k]).keys()].slice(VA_MOCK)), no, n / 4).map((i) => vaQ(R, k, i)));
+    case 'va': return VA_BEFORE.flatMap((k) => deal(rng(key + k).shuffle(free(k)), no, n / 4).map((i) => vaQ(R, k, i)));
     case 'reason': { const order = R.shuffle(SINGLES); return R.shuffle(distinct(n, (i) => reasonQ(R, order[i % order.length], R.int(0, 9)))); }
     case 'figure': return distinct(n, (i) => reasonQ(R, 'or-figure', [0, 1, 3, 2, 0, 1, 3, 0, 1, 3][i % 10]));
     case 'enough': return distinct(n, () => reasonQ(R, 'or-enough', 0));
@@ -305,6 +332,7 @@ export function buildTest(spec, own = [], seed = uid()) {
     if (x === 'DILR') return one('Set selection drill', 40, R.sample(Object.keys(DILR), Math.round(n / 5)).flatMap((t) => dilrSet(R, t)), x);
     return one('Timed reading set', 20, R.sample(PRACTICE_RC, Math.round(n / 4)).flatMap((p) => rcSet(R, p)), x);
   }
+  if (kind === 'sub') { const [tid, i] = x.split('.'), t = TOPIC[tid], items = subQuestions(tid, +i, +y || 10, seed, own); return one(t.subs[i], 0, items, t.sec); }
   const t = TOPIC[x], items = topicQuestions(x, +y || 10, seed, own, kind === 'drill'), per = { QA: 2, DILR: 2, VARC: 1.8, OMET: 1 }[t.sec];
   return one(`${t.name}: ${{ test: 'chapter test', drill: 'CAT-level drill', practice: 'practice' }[kind]}`, kind === 'practice' ? 0 : Math.ceil(items.length * per), items, t.sec);
 }

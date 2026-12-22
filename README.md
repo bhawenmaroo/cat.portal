@@ -1,6 +1,6 @@
 # cat.portal
 
-A CAT 2027 preparation portal: a day-by-day plan from 22 January to 10 November 2027, chapter tests, sectionals, full mocks, and a progress review. Each person has their own login and their own saved progress.
+A CAT 2027 preparation portal: a day-by-day plan from 22 January to 10 November 2027, 218 short lessons that cover the syllabus, 48 essays, chapter tests, sectionals, full mocks, and a progress review. Each person has their own login and their own saved progress.
 
 ## Run it on your computer
 
@@ -14,6 +14,12 @@ npm run dev
 Open http://localhost:8787 and create an account. Edit any file in `public/` or `src/` and the page reloads by itself. Accounts made here stay on your computer, in `.wrangler/`; the live site has its own database.
 
 On Windows, keep the project in a short path such as `C:\code\cat.portal`. The local database fails with "internal error" when the full path is very long.
+
+## What a day looks like
+
+The Today page shows one task at a time in plain words, with two or three steps, a score to aim for and one button. The rest of the day's tasks are listed under it. Every task opens something inside the portal: a lesson, practice on that one concept, an essay or a test.
+
+The IIMs publish no official syllabus. The one here is built from what past papers have asked, up to CAT 2026. The paragraphs with four blanks that appeared in 2026 are included. The pattern of 2026 comes from published analyses of the paper, and 2027 is not announced yet; the CAT guide in the portal says which facts are which.
 
 ## Exams without an account
 
@@ -43,7 +49,7 @@ The formats of the other exams are those reported for the 2026–27 season on co
 
 ## After the exam
 
-The GWPI page covers group discussion, timed writing and interviews. Essays, interview notes and experiences are saved to the person's account, and only they can see them.
+The Interviews and essays page covers group discussion, timed writing and interviews. Essays, interview notes and experiences are saved to the person's account, and only they can see them.
 
 ## Ask Claude
 
@@ -82,6 +88,10 @@ After that, `npm run deploy` publishes each change.
 | Where | What |
 |---|---|
 | `public/js/syllabus.js` | The syllabus: sections, modules, topics, tasks and the test calendar |
+| `public/js/guide.js` | The steps, button and goal of each daily task |
+| `public/js/learn.js` | Lessons, essays, the CAT guide, the formula sheet and search |
+| `public/js/data/lessons-*.js` | One lesson for each concept, in syllabus order |
+| `public/js/data/subs.js` | Which question patterns belong to which concept |
 | `public/js/scheduler.js` | Turns the syllabus into days, and handles missed work |
 | `public/js/engine.js` | Builds tests, marks them, estimates percentiles |
 | `public/js/data/` | Questions, passages and notes |
@@ -103,7 +113,7 @@ If someone forgets their password, the recovery code shown at sign-up is the onl
 ## Where the questions come from
 
 - Quant and DILR questions are written as templates with fresh numbers each time. The code computes every answer, and the tests check them.
-- Reading passages and verbal questions were written for this portal.
+- Lessons, essays, reading passages and verbal questions were written for this portal.
 - General awareness, grammar, reasoning, ethics and decision-making questions were written for this portal too. General awareness keeps to settled facts, so it does not cover the news.
 - 43 questions come from [AQuA-RAT](https://github.com/google-deepmind/AQuA) (Apache 2.0). They are labelled, and the licence is in `public/js/data/open.LICENSE.txt`.
 - Real CAT papers belong to the IIMs, and candidates agree not to share the questions, so they are not copied here. The 20 yearly papers use each year's format with original questions, and the Exams page links to sites that carry the actual papers. You can log outside scores or add your own questions.

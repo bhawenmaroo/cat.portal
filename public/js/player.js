@@ -80,7 +80,7 @@ async function submit() {
   if (await ask({ title: last ? 'Finish this test?' : 'End this section?', body: `<p>You have answered ${d} of ${n} questions here.${last ? '' : ' You cannot come back to this section.'}</p>`, yes: last ? 'Finish test' : 'End section', no: 'Keep going' }) && run === r && run.s === s) nextSection();
 }
 export async function quit() {
-  if (!(await ask({ title: 'Leave this test?', body: '<p>Your answers stay on this device, and you can continue from the Tests page. A running clock does not stop.</p>', yes: 'Leave', no: 'Stay' })) || !run) return false;
+  if (!(await ask({ title: 'Leave this test?', body: '<p>Your answers stay on this device, and you can continue from the Today page. A running clock does not stop.</p>', yes: 'Leave', no: 'Stay' })) || !run) return false;
   spend(); save(); close(); return true;
 }
 function close() { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); clearInterval(ticker); run = null; document.body.classList.remove('testing'); }
