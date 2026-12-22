@@ -123,7 +123,7 @@ export const keepOpen = (id, on) => (on ? openTopics.add(id) : openTopics.delete
 export function syllabusView() {
   const s = settings(), t = today(), left = Math.max(1, daysBetween(t < s.start ? s.start : t, s.end) + 1);
   const frac = (ts) => { const all = sum(ts.map((x) => x.min)); return all ? (100 * sum(ts.filter((x) => isDone(x.id)).map((x) => x.min))) / all : 0; };
-  return `<div class="head"><h1>Full syllabus</h1><p>Every section is broken into modules, topics and single tasks. Tick tasks here or on the Today page; they are the same tasks.</p></div>
+  return `<div class="head"><h1>Full syllabus</h1><p>Every section is broken into modules, topics and single tasks. Tick tasks here or on the Today page; they are the same tasks. The IIMs publish no official syllabus, so this follows the areas past papers have tested.</p></div>
   ${SECS.map((sec) => {
     const all = TASKS.filter((x) => x.sec === sec), rem = all.filter((x) => !isDone(x.id)), mods = [...new Set(TOPICS.filter((x) => x.sec === sec).map((x) => x.module))], loose = all.filter((x) => !x.topic), f = frac(all);
     const topicBlock = (id, code, name, ts, extra = '') => `<details class="topic" data-topic="${id}" ${openTopics.has(id) ? 'open' : ''}><summary class="top-row"><span class="code">${code}</span><span>${name}</span><span class="bar"><i style="width:${frac(ts)}%"></i></span><span class="pct">${Math.round(frac(ts))}%</span></summary>${extra}<ul class="tasks">${ts.map((x) => taskRow(x.id, { showTopic: false })).join('')}</ul></details>`;

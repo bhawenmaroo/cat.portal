@@ -12,6 +12,7 @@ import { RC3 } from './data/rc3.js';
 import { RC4 } from './data/rc4.js';
 import { PAPERS, PAPER } from './data/papers.js';
 import { OMETS, SKILLS, FOUNDATION, ADVANCED } from './data/omet.js';
+import { truthPuzzle } from './data/truth.js';
 import { REASON } from './data/reason.js';
 import { GK, IE } from './data/gk.js';
 import { WORDS, GRAMMAR, PAIRS, CRIT, ETHICS, CASES } from './data/omet-verbal.js';
@@ -103,8 +104,12 @@ const VA_SIZE = { 'va-jumble': JUMBLES.length, 'va-odd': ODD.length, 'va-summary
 
 // `own` are questions the user imported.
 export function topicQuestions(topic, n, seed, own = [], hard = false) {
-  const R = rng(seed), sec = TOPIC[topic].sec; if (sec === 'OMET') return ometTopic(R, topic, n);
+  const R = rng(seed), { sec, bank: from } = TOPIC[topic]; if (sec === 'OMET') return ometTopic(R, topic, n);
   const mine = R.shuffle(own.filter((q) => q.topic === topic));
+  if (from) {
+    const made = from === 'truth' ? distinct(n, () => finish(R, { sec, topic, lvl: 2 }, truthPuzzle(R))) : ometTopic(R, from, n);
+    return [...mine.slice(0, Math.ceil(n / 3)), ...made.map((q) => ({ ...q, sec, topic }))].slice(0, n);
+  }
   let out = [];
   if (sec === 'QA') {
     const G = QUANT[topic], idx = R.shuffle(G.map((_, i) => i)).sort((a, b) => (hard ? G[b][0] - G[a][0] : G[a][0] - G[b][0]));

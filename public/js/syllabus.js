@@ -8,7 +8,8 @@ export const SECTIONS = {
   QA: { name: 'Quantitative Ability', short: 'Quant', n: 3 },
 };
 
-// [id, name, weight in recent papers (1-3), [subtopics]]
+// [id, name, weight in recent papers (1-3), [subtopics], question bank for topics that are not passages, sets or sums]
+// New modules go at the end of a section, so that existing topic codes stay the same.
 const TREE = {
   VARC: {
     'Reading comprehension': [
@@ -24,6 +25,12 @@ const TREE = {
       ['va-summary', 'Para summary', 3, ['Core claim plus qualifier', 'Distortion and omission traps', 'Choosing between two close options']],
       ['va-place', 'Sentence placement & completion', 2, ['Before-and-after linkage', 'Finding the gap', 'Paragraph completion']],
     ],
+    'Critical reasoning & language': [
+      ['vr-critical', 'Critical reasoning', 2, ['Conclusions and assumptions', 'Strengthen and weaken arguments', 'Spotting the flaw'], 'or-critical'],
+      ['vr-grammar', 'Grammar & usage', 1, ['Agreement and tenses', 'Modifiers and parallel structure', 'Prepositions and idioms'], 'ol-grammar'],
+      ['vr-vocab', 'Vocabulary', 1, ['Meaning from context', 'Word roots', 'Opposites and shades of meaning'], 'ol-vocab'],
+      ['vr-pairs', 'Word pairs & analogies', 1, ['Naming the relationship', 'Degree and part–whole pairs'], 'ol-analogy'],
+    ],
   },
   DILR: {
     'Data interpretation': [
@@ -31,6 +38,7 @@ const TREE = {
       ['di-chart', 'Bar & line charts', 2, ['Grouped and stacked bars', 'Line trends and slopes', 'Approximation that is safe']],
       ['di-pie', 'Pie charts & percentage data', 1, ['Angles and shares', 'Two-pie comparison', 'Mixed charts']],
       ['di-quant', 'Number-based logic', 3, ['Distinct-value puzzles', 'Bounds and extremes', 'Cubes and painted faces', 'Coins, scores and tokens']],
+      ['di-suff', 'Data sufficiency', 2, ['The answer-choice routine', 'Testing each statement alone', 'Combining statements'], 'or-enough'],
     ],
     'Logical reasoning': [
       ['lr-linear', 'Linear arrangements', 2, ['Single row', 'Fixing the anchor clue', 'Counting possible cases']],
@@ -41,6 +49,15 @@ const TREE = {
       ['lr-games', 'Games & tournaments', 3, ['Round-robin points tables', 'Knockouts and seeds', 'Reconstructing results']],
       ['lr-network', 'Routes & networks', 2, ['Counting routes', 'Cheapest route', 'Closures and capacity']],
       ['lr-teams', 'Team selection & conditions', 2, ['If–then rules', 'Either–or and at-least rules', 'Counting valid teams']],
+    ],
+    'Reasoning puzzles': [
+      ['rs-binary', 'Truth-tellers & liars', 2, ['Testing one assumption', 'Statements about each other', 'Same type or different'], 'truth'],
+      ['rs-syllogism', 'Syllogisms & deductions', 2, ['All, some and no', 'Drawing the circles', 'Definite and possible conclusions'], 'or-syllogism'],
+      ['rs-family', 'Blood relations', 1, ['Drawing the family tree', 'Pointing-at-a-photo puzzles'], 'or-family'],
+      ['rs-direction', 'Directions & distances', 1, ['Turns and final position', 'Shortest distance'], 'or-direction'],
+      ['rs-series', 'Number & letter series', 1, ['Differences and ratios', 'Alternating series', 'Letter positions'], 'or-series'],
+      ['rs-code', 'Coding & decoding', 1, ['Letter shifts', 'Number codes', 'Word-for-word codes'], 'or-code'],
+      ['rs-calendar', 'Clocks & calendars', 1, ['Angles between hands', 'Days of the week', 'Odd days'], 'or-calendar'],
     ],
   },
   QA: {
@@ -92,8 +109,8 @@ export const TOPICS = [];
 export const TOPIC = Object.fromEntries(OMET_TOPICS.map((t) => [t.id, t]));
 for (const [sec, modules] of Object.entries(TREE)) {
   Object.entries(modules).forEach(([module, topics], m) => {
-    topics.forEach(([id, name, weight, subs], t) => {
-      TOPICS.push((TOPIC[id] = { id, name, weight, subs, sec, module, code: `${SECTIONS[sec].n}.${m + 1}.${t + 1}` }));
+    topics.forEach(([id, name, weight, subs, bank], t) => {
+      TOPICS.push((TOPIC[id] = { id, name, weight, subs, bank, sec, module, code: `${SECTIONS[sec].n}.${m + 1}.${t + 1}` }));
     });
   });
 }
@@ -108,7 +125,9 @@ for (const t of TOPICS) {
   t.subs.forEach((sub, i) => {
     learn[sec].push(T(`${id}.${i}.learn`, sec, id, 'learn', `Learn: ${sub}`, sec === 'QA' ? 40 : 30, 0, `#/topic/${id}`));
     if (sec === 'QA') learn[sec].push(T(`${id}.${i}.drill`, sec, id, 'practice', `Practise: ${sub}`, 40, 12, `practice:${id}:12`));
-    if (sec === 'DILR') {
+    if (sec === 'DILR' && t.bank) {
+      learn[sec].push(T(`${id}.${i}.a`, sec, id, 'practice', `Practise: ${sub}`, 30, 10, `practice:${id}:10`));
+    } else if (sec === 'DILR') {
       learn[sec].push(T(`${id}.${i}.a`, sec, id, 'practice', `Untimed sets: ${sub}`, 35, 10, `practice:${id}:10`));
       learn[sec].push(T(`${id}.${i}.b`, sec, id, 'practice', `Timed sets: ${sub}`, 30, 10, `practice:${id}:10`));
     }

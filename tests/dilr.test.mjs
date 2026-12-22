@@ -5,7 +5,7 @@ import { rng } from '../public/js/rng.js';
 import { TOPICS } from '../public/js/syllabus.js';
 
 test('every DILR topic has a generator', () => {
-  for (const t of TOPICS.filter((t) => t.sec === 'DILR')) assert.ok(DILR[t.id]?.length, t.id);
+  for (const t of TOPICS.filter((t) => t.sec === 'DILR' && !t.bank)) assert.ok(DILR[t.id]?.length, t.id);
 });
 for (const [topic, gens] of Object.entries(DILR)) gens.forEach((_, i) => {
   test(`${topic} ${i + 1}: sets settle and are well-formed`, () => {
