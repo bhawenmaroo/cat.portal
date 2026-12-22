@@ -37,7 +37,7 @@ Anyone can open `/#/exam`, pick a paper and sit it. Send that link to friends. G
 | Year formats, 2007 to 2026 | 20 | As in that year |
 | Daily exam | 1 a day, the same for everyone | 12 questions, 25 minutes |
 
-A numbered paper has the same questions for everyone. Quant and DILR have new numbers and arrangements in every paper, built from a fixed set of patterns. Reading passages and verbal questions are limited: mocks 1 to 6 share none, and later papers repeat them.
+A numbered paper has the same questions for everyone. Quant and DILR have new numbers and arrangements in every paper, built from a fixed set of patterns. Reading passages and verbal questions are limited: mocks 1 to 6 share none, and later papers repeat them. Adding new question types changes the numbered papers from then on; results already saved keep the questions that were asked.
 
 The formats of the other exams are those reported for the 2026–27 season on coaching and news sites, not taken from official notices. Check the exam's own site before you sit it. Set the dates of the scheduled mocks in `public/js/data/omet.js`.
 
