@@ -89,3 +89,7 @@ body.testing::before { display: none; } body.testing { background: var(--paper, 
 }
 @media (prefers-reduced-motion: reduce) { body::before, .orb .water, .orb .water::before, main.page.enter > * { animation: none !important; } }
 @media (prefers-reduced-transparency: reduce) { :root, :root[data-theme=dark] { --glass: var(--card); --glass-strong: var(--card); } }
+
+/* exam hall on the dashboard */
+.hall { padding: 24px; } .hall h3 { margin: 6px 0 0; }
+.years { display: flex; flex-wrap: wrap; gap: 8px; } .years a { padding: 7px 14px; border-radius: 999px; background: var(--glass); border: 1px solid var(--omr-line); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: none; transition: transform .15s ease; } .years a:hover { transform: translateY(-2px); color: var(--omr); }

@@ -1,6 +1,6 @@
 // Page content. Each view returns HTML; app.js handles clicks.
 import * as store from './store.js';
-import { hero, shortcuts } from './dashboard.js';
+import { hero, shortcuts, examHall } from './dashboard.js';
 import { SECTIONS, TOPICS, TOPIC, TASKS, TASK, ALL, TESTS } from './syllabus.js';
 import { DEFAULTS, baseline, schedule, dueToday, upcoming, missed, addDays, daysBetween, weekday, localToday } from './scheduler.js';
 import { NOTES } from './data/notes.js';
@@ -99,6 +99,7 @@ export function todayView() {
   ${before ? '<div class="row"><button class="btn" data-act="early">Start the plan today</button><a class="btn ghost" href="#/tests">Take a test</a></div>' : ''}
   <section class="three today">${groups.map(([sec, x]) => `<div class="stack ${sec}"><h2 class="sec-h">${sec === 'TEST' ? 'Tests' : SECTIONS[sec].short}<span>${hours(minutes(x))}</span></h2><ul class="tasks">${x.map((id) => taskRow(id)).join('')}</ul></div>`).join('')}</section>
   <div class="row">${before ? '' : '<button class="btn ghost" data-act="more">Bring work forward</button>'}</div>
+  ${examHall()}
   <section class="stack"><h2>The road to ${niceDate(s.end, { day: 'numeric', month: 'long' })}</h2><div class="card">${sheet()}</div></section>
   <section class="stack"><h2>What is left</h2><div class="card">${paceTable()}</div></section>`;
 }
