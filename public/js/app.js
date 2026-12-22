@@ -5,10 +5,11 @@ import * as player from './player.js';
 import { TASK, TOPIC } from './syllabus.js';
 import { clean } from './engine.js';
 import { ask, esc } from './ui.js';
+import { gwpiView, startClock, saveEssay } from './gwpi.js';
 import { keepReturn, returnTo, setTutor } from './tutor.js';
 
 const app = document.getElementById('app');
-const NAV = [['today', 'Today'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['exam', 'Exams'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review']];
+const NAV = [['today', 'Today'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['exam', 'Exams'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review'], ['gwpi', 'GWPI']];
 const SYNC = { saved: 'Saved', saving: 'Saving…', offline: 'Saved on this device, will sync', loggedout: 'Log in again to sync', full: 'Device storage is full' };
 let cfg = null, filter = 'wrong', shownDay = V.today(), drawn = 0;
 
@@ -25,12 +26,14 @@ async function render(keep = false) {
   const y = scrollY, focus = document.activeElement?.dataset?.focus, now = page || 'today';
   let html;
   try {
-    html = await ({ today: () => V.todayView(), plan: () => V.planView(arg), syllabus: () => V.syllabusView(), topic: () => V.topicView(arg), tests: () => V.testsView(), result: () => V.resultView(arg, filter), mistakes: () => V.mistakesView(), review: () => V.reviewView(arg), exam: () => (readExam(arg) ? checkinView(arg) : lobbyView()), settings: () => V.settingsView(theme()) }[now] || (() => '<div class="head"><h1>Page not found</h1><p><a href="#/today">Go to today</a></p></div>'))();
+    html = await ({ today: () => V.todayView(), plan: () => V.planView(arg), syllabus: () => V.syllabusView(), topic: () => V.topicView(arg), tests: () => V.testsView(), result: () => V.resultView(arg, filter), mistakes: () => V.mistakesView(), review: () => V.reviewView(arg), exam: () => (readExam(arg) ? checkinView(arg) : lobbyView()), gwpi: () => gwpiView(arg), settings: () => V.settingsView(theme()) }[now] || (() => '<div class="head"><h1>Page not found</h1><p><a href="#/today">Go to today</a></p></div>'))();
   } catch (e) { console.error(e); html = `<div class="head"><h1>This page could not be opened</h1><p>${esc(e.message)}</p></div>`; }
   if (mine !== drawn || player.active()) return;
   const cur = { topic: 'syllabus', result: 'tests' }[now] || now;
   if (!who || who.guest) app.innerHTML = `<header class="top"><div><a class="brand" href="#/exam"><i></i>CAT 2027 exams</a><span class="grow"></span><a href="#/login" class="small">Log in</a><a href="#/signup" class="small">Create an account</a></div></header><main class="page">${html}</main>`;
   else app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><button type="button" class="link small" data-ask="general">Ask Claude</button><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
+  // On a phone the menu scrolls sideways; keep the current page in sight.
+  const nav = app.querySelector('.nav'), here = nav?.querySelector('[aria-current]'); if (here) nav.scrollLeft = here.offsetLeft + here.offsetWidth - nav.clientWidth + 12;
   if (keep) { scrollTo(0, y); if (focus) app.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else scrollTo(0, 0);
   if (now === 'result') board(mine);
   document.title = `${app.querySelector('h1')?.textContent || 'CAT 2027'} · CAT 2027 Portal`;
@@ -60,6 +63,9 @@ const acts = {
   discard: async () => { if (await ask({ title: 'Discard this test?', body: '<p>Your answers in it will be lost.</p>', yes: 'Discard', danger: true })) { player.discard(); render(true); } },
   more: () => { V.addMore(); render(true); },
   early: async () => { if (await ask({ title: 'Start the plan today?', body: '<p>Day 1 becomes today and the work is spread over more days. You can change this in Settings.</p>', yes: 'Start today' })) { store.set('settings', { ...V.settings(), start: V.today() }); V.replanToday(); render(); } },
+  'wat-clock': (b) => startClock(b.dataset.n, +b.dataset.m),
+  'essay-del': async (b) => { if (await ask({ title: 'Delete this essay?', body: '<p>This cannot be undone.</p>', yes: 'Delete', danger: true })) { store.set('gwpi:wat.' + b.dataset.id, null); render(true); } },
+  'log-del': async (b) => { if (await ask({ title: 'Delete this entry?', body: '<p>This cannot be undone.</p>', yes: 'Delete', danger: true })) { store.set('gwpi:log.' + b.dataset.id, null); render(true); } },
   month: (b) => { V.setMonth(b.dataset.m); render(true); },
   day: (b) => { V.setMonth(b.dataset.d.slice(0, 7)); history.replaceState(null, '', '#/plan/' + b.dataset.d); render(true); },
   filter: (b) => { filter = b.dataset.f; render(true); },
@@ -74,6 +80,7 @@ const acts = {
     if (!items.length) { await ask({ title: 'Could not load your mistakes', body: '<p>Check your connection and try again.</p>', yes: 'Close', no: '' }); return render(true); }
     startTest(null, null, { id: Date.now().toString(36), spec: 'mistakes', kind: 'mistakes', title: 'Mistake review', sections: [{ sec: items[0].sec, minutes: 0, items }] });
   },
+  goto: (b) => { const el = document.getElementById(b.dataset.to); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); },
   jump: async (b) => { filter = 'all'; await render(true); const el = document.getElementById(b.dataset.to); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); },
   save: (b) => { const k = 'saved:' + b.dataset.q; store.set(k, store.get(k) ? null : { topic: b.dataset.topic, ts: Date.now(), note: '' }); render(true); },
   show: async (b) => { b.disabled = true; try { document.getElementById(b.dataset.to).innerHTML = await V.savedQuestion(b.dataset.q); b.remove(); } catch (e) { b.disabled = false; b.textContent = e.offline ? 'Offline. Try again' : 'Could not open it. Try again'; } },
@@ -122,6 +129,9 @@ const forms = {
     store.set('own:' + Date.now().toString(36), q); render(true);
   },
   note: (f, el) => { const k = 'saved:' + el.dataset.q; store.set(k, { ...store.get(k), note: f.note.trim() }); el.querySelector('small').textContent = 'Saved'; },
+  wat: (f, el) => { if (!f.text.trim()) return; saveEssay(el.dataset.n, f.text, V.today()); location.hash = '#/gwpi/wat'; },
+  pi: (f, el) => { store.set('gwpi:pi.' + el.dataset.k, f.text.trim() || null); el.querySelector('small').textContent = 'Saved'; },
+  gwpilog: (f) => { store.set('gwpi:log.' + Date.now().toString(36), { where: f.where.trim(), date: f.date, text: f.text.trim(), ts: Date.now() }); render(true); },
   review: (f, el) => { store.set('review:' + el.dataset.week, f.text.trim() || null); render(true); },
   settings: (f) => {
     if (f.start >= f.end) throw new Error('The finish date must be after the start date.');

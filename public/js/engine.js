@@ -11,6 +11,10 @@ import { OPEN } from './data/open.js';
 import { RC3 } from './data/rc3.js';
 import { RC4 } from './data/rc4.js';
 import { PAPERS, PAPER } from './data/papers.js';
+import { OMETS, SKILLS, FOUNDATION, ADVANCED } from './data/omet.js';
+import { REASON } from './data/reason.js';
+import { GK, IE } from './data/gk.js';
+import { WORDS, GRAMMAR, PAIRS, CRIT, ETHICS, CASES } from './data/omet-verbal.js';
 
 const pairs = RC1.flatMap((p, i) => [p, RC2[i]]);
 export const RC = [...pairs.slice(0, 16), ...RC4, ...pairs.slice(16)];
@@ -63,7 +67,7 @@ function capTyped(R, items, max) {
   return items.map((q, i) => (change.has(i) ? withOptions(R, q) : q));
 }
 const quantQ = (R, topic, i) => { const G = QUANT[topic], k = i % G.length; return finish(R, { sec: 'QA', topic, lvl: G[k][0] }, G[k][1](R)); };
-const openQ = (R, [topic, q, opts, sol]) => { const o = R.shuffle([opts[0], ...R.sample(opts.slice(1), 3)]); return { sec: 'QA', topic, lvl: 1, type: 'mc', q, o, a: o.indexOf(opts[0]), sol, src: 'Open question, AQuA-RAT (Apache 2.0)' }; };
+const openQ = (R, [topic, q, opts, sol]) => { const o = R.shuffle([opts[0], ...R.sample([...new Set(opts.slice(1))].filter((x) => x !== opts[0]), 3)]); return { sec: 'QA', topic, lvl: 1, type: 'mc', q, o, a: o.indexOf(opts[0]), sol, src: 'Open question, AQuA-RAT (Apache 2.0)' }; };
 
 function dilrSet(R, topic, n = 5, which = null) {
   const s = makeSet(R, topic, which), gid = `${topic}-${R.int(1, 1e9)}`;
@@ -99,7 +103,8 @@ const VA_SIZE = { 'va-jumble': JUMBLES.length, 'va-odd': ODD.length, 'va-summary
 
 // `own` are questions the user imported.
 export function topicQuestions(topic, n, seed, own = [], hard = false) {
-  const R = rng(seed), sec = TOPIC[topic].sec, mine = R.shuffle(own.filter((q) => q.topic === topic));
+  const R = rng(seed), sec = TOPIC[topic].sec; if (sec === 'OMET') return ometTopic(R, topic, n);
+  const mine = R.shuffle(own.filter((q) => q.topic === topic));
   let out = [];
   if (sec === 'QA') {
     const G = QUANT[topic], idx = R.shuffle(G.map((_, i) => i)).sort((a, b) => (hard ? G[b][0] - G[a][0] : G[a][0] - G[b][0]));
@@ -202,6 +207,74 @@ function yearPaper(p, id, spec) {
   return { id, spec, kind: 'paper', title: `CAT ${p.year} format`, sections, mark: [p.right, p.wrong], rated: !!p.rated, ...(sections[0].minutes ? {} : { free: true, minutes: p.minutes }) };
 }
 
+// ---------- exams other than CAT ----------
+const OQ = (R, topic, q, a, w, sol) => finish(R, { sec: 'OMET', topic, lvl: 2 }, { q, a, w, sol });
+// Fixed questions are dealt out in one order, so papers in a series repeat nothing until the bank runs out.
+const deal = (order, no, n) => Array.from({ length: Math.min(n, order.length) }, (_, i) => order[((no - 1) * n + i) % order.length]);
+const fixed = (bank, key) => rng('deal-' + key).shuffle([...bank.keys()]).map((i) => bank[i]);
+// General awareness keeps the same balance of subjects all the way through.
+const gkOrder = (key, groups) => groups.flatMap((g) => { const a = fixed(GK.filter((x) => x[0] === g), key + g); return a.map((x, i) => [(i + 0.5) / a.length, x]); }).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+// Words close enough in sense that one could pass as an answer for another.
+const ALIKE = ['abate mitigate ameliorate', 'concise laconic reticent diffident brevity', 'affable amicable gregarious benevolent magnanimous conciliatory commend extol', 'assiduous diligent meticulous fastidious zealous fervent ebullient alacrity tenacious vehement', 'astute sagacious prudent pragmatic circumspect erudite adept deft', 'audacious intrepid brazen impetuous insolent haughty', 'castigate deride disparage malign', 'ambiguous nebulous equivocal enigmatic abstruse esoteric tentative', 'capricious fickle volatile sporadic precarious', 'clandestine furtive', 'copious prolific lavish extravagant prodigal opulent ostentatious', 'dearth paucity', 'docile placid', 'recalcitrant obdurate tenacious', 'indolent lethargic dormant desultory', 'morose pensive', 'elated jubilant ebullient', 'garrulous verbose eloquent', 'exonerate vindicate', 'cogent lucid eloquent palpable conspicuous flagrant', 'trivial frivolous', 'banal hackneyed insipid', 'cursory desultory inadvertent', 'immaculate impeccable', 'austere concise', 'innocuous placid', 'impartial', 'incessant tenacious', 'arduous abstruse'].map((x) => x.split(' '));
+const alike = (a, b) => ALIKE.some((g) => g.includes(a) && g.includes(b));
+const wordQ = (R, [i, side]) => {
+  const [w, mean, opp] = WORDS[i], others = R.shuffle(WORDS.filter((x) => x[0] !== w && !alike(x[0], w)));
+  return OQ(R, 'ol-vocab', `Choose the option ${side ? 'opposite in meaning' : 'closest in meaning'} to <b>${w.toUpperCase()}</b>.`, side ? opp : mean, others.slice(0, 3).map((x) => x[side ? 2 : 1]), `“${w[0].toUpperCase() + w.slice(1)}” means ${mean}. Its opposite is ${opp}.`);
+};
+const pairQ = (R, [g, i]) => { const [why, list] = PAIRS[g], [x, y] = [list[i], R.pick(list.filter((_, k) => k !== i))]; return OQ(R, 'ol-analogy', `${y[0]} is to ${y[1]} as ${x[0]} is to:`, x[1], R.sample(list.filter((p) => p !== x && p !== y).map((p) => p[1]), 3), `Each pair ${why}. For ${x[0].toLowerCase()}, that is ${x[1].toLowerCase()}.`); };
+const reasonQ = (R, topic, i) => { const G = REASON[topic], g = G[i % G.length](R); return finish(R, { sec: 'OMET', topic, lvl: 2 }, { q: g.q, a: String(g.a), w: g.w.map(String), sol: g.sol }); };
+const SINGLES = Object.keys(REASON).filter((k) => !['or-figure', 'or-enough'].includes(k));
+// Draw until there are n different questions.
+const distinct = (n, make) => { const out = [], seen = new Set(); for (let i = 0; out.length < n && i < n * 30; i++) { const q = make(i); if (!seen.has(q.q)) { seen.add(q.q); out.push(q); } } return out; };
+const rcOrder = (key) => fixed(PRACTICE_RC, 'rc-' + key);
+const FIXED = {
+  gk: (R, x) => OQ(R, 'gk-' + x[0], x[1], x[2], x[3], x[4]), startup: (R, x) => OQ(R, 'ob-startup', x[0], x[1], x[2], x[3]), grammar: (R, x) => OQ(R, 'ol-grammar', /____/.test(x[0]) ? `Fill in the blank.<br>${x[0]}` : x[0], x[1], x[2], x[3]),
+  critical: (R, x) => OQ(R, 'or-critical', `<blockquote>${x[0]}</blockquote>${x[1]}`, x[2], x[3], x[4]), ethics: (R, x) => OQ(R, 'ob-ethics', `${x[0]}<br>What is the best thing to do?`, x[1], x[2], x[3]),
+};
+const caseQs = (R, [title, text, qs]) => qs.map(([q, a, w, sol]) => finish(R, { sec: 'OMET', topic: 'ob-decision', lvl: 2, gid: 'case-' + title, title, ctx: `<p>${text}</p>`, prose: true }, { q, a, w, sol }));
+function ometPart(R, kind, n, key, no) {
+  const from = (bank, make, k = n, name = kind) => deal(fixed(bank, key + name), no, k).map((x) => make(R, x));
+  switch (kind) {
+    case 'gk': return deal(gkOrder(key, ['biz', 'india', 'world', 'sci']), no, n).map((x) => FIXED.gk(R, x));
+    case 'business': { const k = Math.round(n * 0.6); return [...deal(gkOrder(key, ['biz']), no, k).map((x) => FIXED.gk(R, x)), ...from(IE, FIXED.startup, n - k)]; }
+    case 'startup': return from(IE, FIXED.startup);
+    case 'critical': return from(CRIT, FIXED.critical);
+    case 'ethics': return from(ETHICS, FIXED.ethics);
+    case 'cases': return deal(fixed(CASES, key), no, n / 3).flatMap((c) => caseQs(R, c));
+    case 'english': { const v = Math.ceil(n * 0.45), g = Math.ceil(n * 0.35); return [...from(WORDS.flatMap((_, i) => [[i, 0], [i, 1]]), wordQ, v, 'w'), ...from(GRAMMAR, FIXED.grammar, g, 'g'), ...from(PAIRS.flatMap((p, k) => p[1].map((_, i) => [k, i])), pairQ, n - v - g, 'p')]; }
+    case 'rc': return deal(rcOrder(key), no, n / 4).flatMap((p) => rcSet(R, p));
+    case 'va': return Object.keys(VA_SIZE).flatMap((k) => deal(rng(key + k).shuffle([...Array(VA_SIZE[k]).keys()].slice(VA_MOCK)), no, n / 4).map((i) => vaQ(R, k, i)));
+    case 'reason': { const order = R.shuffle(SINGLES); return R.shuffle(distinct(n, (i) => reasonQ(R, order[i % order.length], R.int(0, 9)))); }
+    case 'figure': return distinct(n, (i) => reasonQ(R, 'or-figure', [0, 1, 3, 2, 0, 1, 3, 0, 1, 3][i % 10]));
+    case 'enough': return distinct(n, () => reasonQ(R, 'or-enough', 0));
+    case 'quant': return quantSection(R, n);
+    // These papers ask shorter sums than CAT, so the hardest patterns stay out.
+    case 'quick': { const all = R.shuffle(TOPICS.filter((t) => t.sec === 'QA').flatMap((t) => QUANT[t.id].map((g, i) => [t.id, i, g[0]]))).filter((x) => x[2] < 3).sort((a, b) => a[2] - b[2] || 0); return R.shuffle(distinct(n, (i) => quantQ(R, all[i % all.length][0], all[i % all.length][1]))); }
+    case 'di': return yearPart(R, 'DI', n, 0);
+    case 'lr': return yearPart(R, 'LR', n, 0);
+  }
+}
+function ometPaper(p, key, no, id, spec, kind, title) {
+  const sections = p.sections.map((s, i) => { const R = rng(`${kind}-${key}-${no}-${i}`); return { sec: s.sec, name: s.name, minutes: s.minutes, items: capTyped(R, s.parts.flatMap(([k, n]) => ometPart(R, k, n, key, no)), 0) }; });
+  return { id, spec, kind, title, sections, mark: [p.right, p.wrong], ...(p.skip ? { skip: p.skip } : {}), ...(sections[0].minutes ? {} : { free: true, minutes: p.minutes }) };
+}
+// Practice in one topic that only these exams ask.
+function ometTopic(R, topic, n) {
+  const all = (bank, make) => R.sample(bank, Math.min(n, bank.length)).map((x) => make(R, x));
+  if (REASON[topic]) return distinct(n, () => reasonQ(R, topic, R.int(0, 9)));
+  if (topic.startsWith('gk-')) return all(GK.filter((x) => 'gk-' + x[0] === topic), FIXED.gk);
+  if (topic === 'ol-vocab') return all([...WORDS.keys()], (R, i) => wordQ(R, [i, R.int(0, 1)]));
+  if (topic === 'ol-analogy') return all(PAIRS.flatMap((p, k) => p[1].map((_, i) => [k, i])), pairQ);
+  if (topic === 'ob-decision') return R.sample(CASES, Math.ceil(n / 3)).flatMap((c) => caseQs(R, c));
+  return all(...{ 'ol-grammar': [GRAMMAR, FIXED.grammar], 'or-critical': [CRIT, FIXED.critical], 'ob-startup': [IE, FIXED.startup], 'ob-ethics': [ETHICS, FIXED.ethics] }[topic]);
+}
+function advanced(R, area) {
+  if (area === 'VARC') return R.sample(PRACTICE_RC, 4).flatMap((p) => rcSet(R, p));
+  if (area !== 'QA') return yearPart(R, area, 20, 0);
+  const all = R.shuffle(TOPICS.filter((t) => t.sec === 'QA').flatMap((t) => QUANT[t.id].map((g, i) => [t.id, i, g[0]]))).sort((a, b) => b[2] - a[2]);
+  return capTyped(R, R.shuffle(distinct(22, (i) => quantQ(R, all[i][0], all[i][1]))), 8);
+}
+
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // spec: "practice:percent:12", "test:percent:12", "drill:…", "mix:QA:15", "sectional:QA:3", "mock:2"
 export function buildTest(spec, own = [], seed = uid()) {
@@ -210,6 +283,11 @@ export function buildTest(spec, own = [], seed = uid()) {
     const n = +x;
     return { id, spec, kind, title: `Full mock ${n}`, sections: ['VARC', 'DILR', 'QA'].map((sec) => ({ sec, minutes: 40, items: sectionQuestions(sec, n, `mock-${n}-${sec}`, true) })) };
   }
+  if (kind === 'live') return { id, spec, kind, title: `Scheduled mock ${x}`, sections: ['VARC', 'DILR', 'QA'].map((sec) => ({ sec, minutes: 40, items: sectionQuestions(sec, 100 + +x, `live-${x}-${sec}`, true) })) };
+  if (kind === 'omet') return ometPaper(OMETS[x], x, +y, id, spec, kind, `${OMETS[x].name} mock ${y}`);
+  if (kind === 'skill') return ometPaper(SKILLS[x], x, +y, id, spec, kind, `${SKILLS[x].name} test ${y}`);
+  if (kind === 'base') { const t = TOPIC[x], [, n, minutes] = FOUNDATION[t.sec], R = rng(`base-${x}-${y}-cap`); return one(`${t.name}: foundation test ${y}`, minutes, capTyped(R, topicQuestions(x, n, `base-${x}-${y}`).slice(0, n), 3), t.sec); }
+  if (kind === 'adv') { const m = ADVANCED[x]; return one(`${m[0]}: advanced test ${y}`, m[4], advanced(rng(`adv-${x}-${y}`), x), m[1]); }
   if (kind === 'paper') return yearPaper(PAPER[x], id, spec);
   if (kind === 'mini') return { id, spec, kind, title: `Mini mock ${x}`, sections: miniSections(rng(`mini-${x}`)) };
   if (kind === 'module') { const m = MODULES[x]; return one(`${m[0]} test ${y}`, m[3], moduleQuestions(rng(`module-${x}-${y}`), x), m[1]); }
@@ -225,7 +303,7 @@ export function buildTest(spec, own = [], seed = uid()) {
     if (x === 'DILR') return one('Set selection drill', 40, R.sample(Object.keys(DILR), Math.round(n / 5)).flatMap((t) => dilrSet(R, t)), x);
     return one('Timed reading set', 20, R.sample(PRACTICE_RC, Math.round(n / 4)).flatMap((p) => rcSet(R, p)), x);
   }
-  const t = TOPIC[x], items = topicQuestions(x, +y || 10, seed, own, kind === 'drill'), per = { QA: 2, DILR: 2, VARC: 1.8 }[t.sec];
+  const t = TOPIC[x], items = topicQuestions(x, +y || 10, seed, own, kind === 'drill'), per = { QA: 2, DILR: 2, VARC: 1.8, OMET: 1 }[t.sec];
   return one(`${t.name}: ${{ test: 'chapter test', drill: 'CAT-level drill', practice: 'practice' }[kind]}`, kind === 'practice' ? 0 : Math.ceil(items.length * per), items, t.sec);
 }
 
@@ -245,8 +323,10 @@ export function score(test, answers) {
     s.items.forEach((q, j) => { const a = answers[i]?.[j], ok = isRight(q, a); r[ok === null ? 'skipped' : ok ? 'right' : 'wrong']++; r.score += marks(q, a, test.mark); });
     return r;
   });
-  const sum = (k) => secs.reduce((a, s) => a + s[k], 0);
-  return { secs, score: sum('score'), right: sum('right'), wrong: sum('wrong'), skipped: sum('skipped'), total: sum('total'), max: sum('total') * (test.mark?.[0] || 3) };
+  const sum = (k) => secs.reduce((a, s) => a + s[k], 0), tidy = (x) => Math.round(x * 100) / 100;
+  // XAT also takes a little off for each question left blank beyond a limit.
+  const penalty = test.skip ? tidy(Math.max(0, sum('skipped') - test.skip[0]) * test.skip[1]) : 0;
+  return { secs, ...(penalty ? { penalty } : {}), score: tidy(sum('score') - penalty), right: sum('right'), wrong: sum('wrong'), skipped: sum('skipped'), total: sum('total'), max: sum('total') * (test.mark?.[0] || 3) };
 }
 
 // Rough score-to-percentile points, averaged from public estimates for recent papers. Real cut-offs move by slot and year.

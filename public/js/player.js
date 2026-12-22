@@ -49,7 +49,7 @@ function draw() {
     <div class="t-clock"><span>${untimed() ? 'Time spent' : 'Time left'}</span><b id="clock">--:--</b></div></header>
   <main class="t-body ${q.ctx ? 'split' : ''}">
     ${q.ctx ? `<section class="t-ctx ${q.prose ? 'prose' : ''}" tabindex="0" aria-label="Passage or data"><h2>${esc(q.title || '')}</h2>${q.ctx}</section>` : ''}
-    <section class="t-q"><p class="t-n">Question ${run.i + 1} of ${items.length} <span>${q.type === 'mc' ? `+${plus} / −${minus}` : `Type the answer: +${plus} / 0`}</span></p>
+    <section class="t-q"><p class="t-n">Question ${run.i + 1} of ${items.length} <span>${q.type === 'mc' ? `+${plus} / ${minus ? '−' + minus : 0}` : `Type the answer: +${plus} / 0`}</span></p>
       <div class="t-text">${q.q}</div>
       ${q.type === 'mc' ? `<div class="opts" role="radiogroup" aria-label="Options">${q.o.map((o, k) => `<button role="radio" aria-checked="${+a === k && a !== undefined && a !== ''}" class="opt ${open ? (k === q.a ? 'right' : +a === k ? 'wrong' : '') : ''}" data-t="pick" data-k="${k}" ${open ? 'disabled' : ''}><i class="bub">${'ABCD'[k]}</i><span>${o}</span></button>`).join('')}</div>`
         : `<div class="tita"><label for="tita">Your answer</label><input id="tita" inputmode="text" autocomplete="off" value="${esc(a ?? '')}" ${open ? 'disabled' : ''}>${open ? '' : `<div class="pad">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '−', '0', '.'].map((k) => `<button data-t="pad" data-k="${k}">${k}</button>`).join('')}<button data-t="back" class="wide">Delete</button></div>`}</div>`}
@@ -92,7 +92,7 @@ function finish() {
   if (test.kind === 'mistakes') {
     test.sections[0].items.forEach((q, j) => { const r = isRight(q, answers[0][j]), e = store.get('err:' + q.err); if (e && r !== null) store.set('err:' + q.err, r && e.box >= 4 ? null : { ...e, box: r ? e.box + 1 : 0, due: addDay(day, r ? [3, 7, 21, 45][e.box] : 1) }); });
   } else {
-    store.set('detail:' + test.id, { sections: test.sections, answers, times, marked, why: {} });
+    store.set('detail:' + test.id, { sections: test.sections, answers, times, marked, why: {}, ...(test.mark ? { mark: test.mark } : {}) });
     test.sections.forEach((s, i) => s.items.forEach((q, j) => { if (isRight(q, answers[i][j]) === false) store.set(`err:${test.id}.${i}.${j}`, { topic: q.topic, box: 0, due: addDay(day, 1) }); }));
   }
   store.set('attempt:' + test.id, { spec: test.spec, kind: test.kind, title: test.title, date: day, ts: Date.now(), time: Math.round(t), topics, ...(test.kind === 'paper' ? { rated: test.rated } : {}), ...res });

@@ -1,5 +1,6 @@
 // The full CAT syllabus as a work breakdown structure: section > module > topic > subtopic > task.
 // Task ids are saved in people's progress, so keep ids stable when editing.
+import { OMET_TOPICS } from './data/omet.js';
 
 export const SECTIONS = {
   VARC: { name: 'Verbal Ability & Reading Comprehension', short: 'VARC', n: 1 },
@@ -86,8 +87,9 @@ const TREE = {
   },
 };
 
+// TOPICS are the CAT syllabus. TOPIC also names the topics that only other exams ask.
 export const TOPICS = [];
-export const TOPIC = {};
+export const TOPIC = Object.fromEntries(OMET_TOPICS.map((t) => [t.id, t]));
 for (const [sec, modules] of Object.entries(TREE)) {
   Object.entries(modules).forEach(([module, topics], m) => {
     topics.forEach(([id, name, weight, subs], t) => {

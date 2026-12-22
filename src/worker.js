@@ -153,7 +153,7 @@ const routes = {
   // Ranks on one paper. Only people who chose to share are listed, and only they can look.
   'GET /api/board': async ({ req, db, url }) => {
     const u = await currentUser(req, db), spec = url.searchParams.get('spec') || '';
-    if (!/^(mock|mini|module|sectional|daily|paper):[A-Za-z0-9:-]{1,30}$/.test(spec)) throw new HttpError(400, 'Ranks are only kept for numbered papers.');
+    if (!/^(mock|mini|module|sectional|daily|paper|live|base|adv|omet|skill):[A-Za-z0-9:-]{1,30}$/.test(spec)) throw new HttpError(400, 'Ranks are only kept for numbered papers.');
     const { results } = await db.prepare(
       `SELECT u.id, u.display_name AS name, i.value FROM users u
        CROSS JOIN items s ON s.user_id = u.id AND s.key = 'share' AND s.value = 'true'

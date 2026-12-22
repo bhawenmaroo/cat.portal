@@ -35,6 +35,7 @@ export function askAboutQuestion(q, ans, fresh = false) {
   ].filter(Boolean).join('\n\n');
   return button(remember({ title: 'About this question', about: plain(q.q), context, quick: fresh ? ['Give me a hint', 'What is it asking?', 'How do I begin?'] : ['Explain it simply', none ? 'How do I begin?' : 'Where did I go wrong?', 'Is there a faster way?', 'Give me a similar one'] }), 'Ask Claude');
 }
+export const askAbout = (x, label = 'Ask Claude') => button(remember(x), label);
 export const askAboutTopic = (t) => button(remember({ title: t.name, about: t.name, context: `Topic: ${t.name} (${t.module}). Subtopics: ${t.subs.join(', ')}.`, quick: ['Teach me the basics', 'What does CAT ask from this topic?', 'Give me a tricky question'] }), 'Ask Claude about this topic');
 const GENERAL = { title: 'Any doubt', about: '', context: '', quick: ['How do I choose which DILR set to try?', 'How should I review a mock?', 'How can I read faster?'] };
 
