@@ -1,1 +1,2 @@
 - [Replit preview origin](replit-preview-origin.md) — preview URLs with :5000 can fail strict same-origin checks; test with the public URL and Origin.
+- [Hosting and shared git](hosting-and-git.md) — preview data is local only; real hosting is Cloudflare; a collaborator also pushes to main
