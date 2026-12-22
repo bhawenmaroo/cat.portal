@@ -3,6 +3,7 @@
 import { gcd, lcm, fact, C, isInt, num, fr, ratio, rs, count, permutations } from '../rng.js';
 import { QUANT2 } from './quant2.js';
 import { QUANT3 } from './quant3.js';
+import { QUANT4 } from './quant4.js';
 
 const pct = (x) => num(x) + '%';
 const sup = (n) => `<sup>${n}</sup>`, sub = (n) => `<sub>${n}</sub>`;
@@ -761,4 +762,4 @@ export const QUANT = {
     }],
   ],
 };
-for (const more of [QUANT2, QUANT3]) for (const [topic, gens] of Object.entries(more)) QUANT[topic].push(...gens);
+for (const more of [QUANT2, QUANT3, QUANT4]) for (const [topic, gens] of Object.entries(more)) (QUANT[topic] ||= []).push(...gens);

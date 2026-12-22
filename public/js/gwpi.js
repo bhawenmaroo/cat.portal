@@ -1,4 +1,4 @@
-// The GWPI briefcase: group discussion, writing and interview, for after the exam.
+// The Interviews and essays: group discussion, writing and interview, for after the exam.
 import * as store from './store.js';
 import { STAGES, SCHOOLS, SOURCES, GD, GD_MORE, WAT, PI, TERMS, READING } from './data/gwpi.js';
 import { askAbout } from './tutor.js';
@@ -6,13 +6,13 @@ import { esc, niceDate, plural } from './ui.js';
 
 const PAGES = [['', 'How it works'], ['gd', 'Group discussion'], ['wat', 'Writing'], ['pi', 'Interview'], ['terms', 'Economic terms'], ['reading', 'Reading'], ['log', 'My experiences']];
 const away = 'target="_blank" rel="noopener noreferrer"', ul = (a) => `<ul class="plain">${a.map((x) => `<li>${x}</li>`).join('')}</ul>`;
-const shell = (on, title, text, body) => `<div class="head"><h1>${title}</h1><p>${text}</p></div><nav class="pick" aria-label="GWPI briefcase">${PAGES.map(([k, n]) => `<a href="#/gwpi${k && '/' + k}" ${k === on ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${body}`;
+const shell = (on, title, text, body) => `<div class="head"><h1>${title}</h1><p>${text}</p></div><nav class="pick" aria-label="Interviews and essays">${PAGES.map(([k, n]) => `<a href="#/gwpi${k && '/' + k}" ${k === on ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav>${body}`;
 const words = (s) => (s.trim().match(/\S+/g) || []).length;
 export const essays = () => store.list('gwpi:wat.').sort((a, b) => b[1].ts - a[1].ts);
 let clockEnd = 0, clockFor = '', timer = null;
 
 const views = {
-  '': () => shell('', 'GWPI briefcase', 'Group discussion, writing and personal interview: the round after CAT and the other exams.', `
+  '': () => shell('', 'Interviews and essays', 'Group discussion, writing and personal interview: the round after CAT and the other exams.', `
   <section class="kinds">${STAGES.map(([n, what, good, bad]) => `<div class="card stack"><h2>${n}</h2><p>${what}</p><h3>What works</h3>${ul(good)}<h3>What costs you</h3>${ul(bad)}</div>`).join('')}</section>
   <section class="stack"><h2>What some IIMs use</h2><p class="muted">Many IIMs have dropped the group discussion for a written test and an interview. Other B-schools may still hold one. Rules change each year, so read the admission policy on the school’s own site.</p>
   <div class="card scroll"><table class="list"><thead><tr><th>School</th><th>Stages</th><th>Worth knowing</th></tr></thead><tbody>${SCHOOLS.map(([n, s, w, u]) => `<tr><th><a href="${u}" ${away}>${n}</a></th><td>${s}</td><td>${w}</td></tr>`).join('')}</tbody></table></div><p class="muted">Drawn from ${SOURCES.map(([n, u]) => `<a href="${u}" ${away}>${n}</a>`).join(' and ')}, read in December 2026.</p></section>`),

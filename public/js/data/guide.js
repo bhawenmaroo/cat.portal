@@ -1,0 +1,55 @@
+// The CAT guide. Facts on CAT 2026 come from published reports of the paper and its notice; 2027 is not announced yet.
+// Section: [id, title, note, entries]; entry: [question, answer as HTML]
+const list = (...a) => `<ul>${a.map((x) => `<li>${x}</li>`).join('')}</ul>`;
+export const GUIDE = [
+['exam', 'The exam', 'The figures are for CAT 2026, as reported after the exam. The IIMs can change them for 2027.', [
+  ['What does the paper look like?', `${list('68 questions in 120 minutes, on a computer.', 'VARC first, then DILR, then Quant. 40 minutes for each; you cannot go back or move on early.', 'VARC 24 questions, DILR 22, Quant 22.', 'The usual extra time is given to candidates with benchmark disabilities.')}`],
+  ['How is it marked? Is there negative marking?', `${list('+3 for each right answer.', '−1 for a wrong answer to a question with options.', 'Nothing is taken off for a wrong typed answer (TITA), so never leave one blank.', 'Nothing for a question left out. The highest possible score is 204.')}`],
+  ['What was asked in VARC in 2026?', `${list('Four passages with four questions each: 16.', 'Three jumbled paragraphs of four sentences, typed.', 'Three paragraphs with four blanks each, typed as four digits. This type was new.', 'Two paragraph summaries, with options.', 'No odd sentence out and no sentence placement were reported. Both were in the paper up to 2025, so they are still taught here.')}`],
+  ['What was asked in DILR in 2026?', `${list('Five sets: two with five questions and three with four.', 'About half the answers were typed.', 'Most sets mixed reasoning with numbers: networks, tournaments, funding, elections, arrangements with a total.')} Choosing the right sets matters more than speed.`],
+  ['What was asked in Quant in 2026?', `Out of 22 questions in a slot, roughly:${list('Arithmetic: 6 to 9', 'Algebra: 5 to 9', 'Geometry and mensuration: 3 or 4', 'Counting, probability, progressions and the like: 1 to 5', 'Numbers: 0 or 1')} About 8 answers were typed.`],
+  ['Is there an official syllabus?', 'No. The IIMs name the three sections and give no list of topics. The syllabus here is built from what past papers have asked, and includes the rarer topics too. No honest list can promise that nothing outside it will appear.'],
+  ['Is there a calculator?', 'Yes, a simple one on the screen. It is slow to click, so use it for the last step and not for every sum. The tests here have one too.'],
+]],
+['apply', 'Dates and applying', 'The 2027 notice is expected around the end of July 2027. Registering is the one thing you must do outside this portal, at <a href="https://iimcat.ac.in" target="_blank" rel="noopener noreferrer">iimcat.ac.in</a>.', [
+  ['When is CAT 2027?', 'It has not been announced. It has been held on the last Sunday of November in most recent years, so this portal assumes that. You can change the date in <a href="#/settings">Settings</a>.'],
+  ['What should I do in which month?', `${list('Late July or August: read the notice and register. Do not wait for the last day.', 'August and September: the window has usually closed by mid or late September.', 'October to November: download the admit card and check the centre, the slot and your name.', 'Late November: the exam. The answer key and your responses follow within days or weeks.', 'December or January: results. Then calls, essays and interviews until about April.')}`],
+  ['Who may apply?', 'Going by the 2026 notice: a bachelor’s degree with at least 50% marks, or 45% for SC, ST and PwBD candidates. Students in the final year may apply. There is no age limit and no limit on attempts. Some IIMs ask for more, so check each one.'],
+  ['What does it cost?', 'In 2026, ₹2,700, or ₹1,350 for SC, ST and PwBD candidates. One fee covers all the IIMs. Many other institutes that use the CAT score charge separately.'],
+  ['What will I need for the form?', `${list('A photograph and a signature in the size the notice asks for.', 'Marks and dates for class 10, class 12 and your degree.', 'Your category certificate, if any, in the format of the notice.', 'Months of work experience, counted up to the date it states.', 'Choices of city for the exam, in order.')}`],
+]],
+['score', 'Scores and percentiles', 'Percentiles shown in this portal are estimates.', [
+  ['What does 99 percentile mean?', 'That you scored as well as or better than about 99 in every 100 who took the exam. With about 2.5 to 3 lakh test takers it means a rank inside roughly the first 3,000.'],
+  ['What is a scaled score?', 'The exam is held in three slots, and one may be harder than another. Raw marks are adjusted so that slots can be compared. Percentiles are worked out from the adjusted marks.'],
+  ['How many questions do I need for 99?', 'It changes with the difficulty of the paper. In recent years, a little under half of the maximum marks has often been enough. In practice that means about 30 to 35 right answers with few wrong ones. Accuracy decides more than attempts. The <a href="#/review">Scores</a> page shows where you stand.'],
+  ['Do sections have their own cut-offs?', 'Yes. The IIMs ask for a minimum percentile in each section as well as overall. A brilliant Quant score does not make up for a failed VARC, so the plan gives time to all three every week.'],
+  ['Is 99 percentile enough for a call?', 'Not always. Each IIM adds its own weights for class 10, class 12, degree marks, work experience, and sometimes gender or academic field. They publish these rules, and they differ a good deal. Read them for the five or six places you want.'],
+]],
+['prepare', 'How to prepare', '', [
+  ['How should I use this portal each day?', `${list('Open <a href="#/today">Today</a> and do the tasks from top to bottom.', 'Follow the two or three steps under it, and press the circle when you have finished.', 'Clear what is due on <a href="#/mistakes">Mistakes</a>.', 'If a word or method is new to you, use <a href="#/find">Search</a>, or Ask Claude if it is switched on.')}`],
+  ['Do I need books or coaching as well?', 'The portal has a lesson, worked examples and practice for every concept in the syllabus, an essay for each reading task, and mocks. Two things it cannot give: the real past papers, which belong to the IIMs and are linked from the <a href="#/exam">Tests</a> page, and a very large crowd to compare yourself with. One outside mock series in the last three months is useful for that, but it is a choice and not a need.'],
+  ['I am weak in maths. Where do I begin?', 'With arithmetic, in this order: percentages, profit and loss, ratio, averages, mixtures, then time and work. It carries the most marks and needs only school maths. Then linear and quadratic equations. Use the foundation tests on the Tests page to check each topic.'],
+  ['My reading is slow. What helps?', 'Reading daily, for a year, with a task attached. The plan has 150 of these. Speed follows from understanding; about 200 to 250 words a minute is enough. Do not move your lips, do not go back in mid-paragraph, and slow down at “but”.'],
+  ['How do I learn new words?', 'From sentences and not from lists. In each essay pick three words, guess from the sentence, and use them. CAT does not test meanings alone, but the paragraphs with blanks reward knowing which words go together.'],
+  ['I cannot solve DILR sets. What should I do?', 'Solve without a clock first, and draw everything. After each set write the clue that opened it. Most people see a jump after 60 to 80 sets. Only then add a timer. Choosing comes last: look at all five sets for a minute each, and start with the one whose data you can already picture.'],
+  ['How many mocks should I take?', 'The plan has 23 full mocks and 36 sectionals. More does not help if you do not analyse them. Allow about as much time for the analysis as for the mock.'],
+  ['My mock scores are stuck. Why?', 'Usually one of three reasons: the same topics lose marks each time, too much time goes to two or three hard questions, or guesses cost marks. The result page shows which. Change one thing for each mock.'],
+  ['I have a job or college. Is two hours a day enough?', 'The whole plan needs a little over two hours a day on average from 22 January to 10 November. You can set lighter weekdays and longer weekends in <a href="#/settings">Settings</a>.'],
+  ['I have missed many days. What now?', 'Do not try to catch up in one go. The plan spreads open tasks over the days that are left. If the daily hours become too long, drop the light topics (marked on the topic page) before you drop mocks or arithmetic.'],
+  ['How do I remember formulas?', 'Write them from memory, then check: the <a href="#/formulas">formula sheet</a> has all of them. Reading them again does little.'],
+  ['What should I do in the last month?', `${list('Two or three mocks a week, at the hour of your slot.', 'No new topics after the first week of November.', 'Your own list of mistakes each evening.', 'Regular sleep. It is worth more than another chapter.')}`],
+]],
+['day', 'On the day', '', [
+  ['How should I divide the time in VARC?', 'About 28 to 30 minutes for four passages, and 10 to 12 for the eight verbal questions. Look over the passages for a minute and begin with the clearest. Type an answer for every jumble and every set of blanks.'],
+  ['How should I divide the time in DILR?', 'Five minutes to look at all the sets. Then two or three sets in 11 to 13 minutes each. If nothing has opened after five minutes, leave the set.'],
+  ['How should I divide the time in Quant?', 'Two or three rounds. First take everything you can see at once (about 15 minutes), then what needs work, then the rest. Two minutes is the usual limit. Guess the typed ones.'],
+  ['When is a guess worth it?', 'With four options and no idea, a guess gives +3 one time in four and −1 three times: zero on average. If you can rule out one option it is worth it, on average. A typed answer is always worth a try.'],
+  ['What should I carry?', 'The admit card and an identity card, as the notice says. Watches, phones, wallets and metal are usually not allowed. Reach the centre by the reporting time printed on the card, since the gate closes. Paper and a pen are given there.'],
+  ['What if a section goes badly?', 'It has probably gone badly for everyone, and scores are compared and not absolute. Close it in your mind when its clock ends. The next section begins from zero.'],
+]],
+['after', 'After CAT', '', [
+  ['What happens after the result?', 'Institutes send calls for an essay or written test and a personal interview, a few with a group task. The final list combines these with your CAT score and your record. Practise on the <a href="#/gwpi">Interviews and essays</a> page.'],
+  ['Which other exams should I consider?', 'XAT, SNAP, NMAT, CMAT and the state exams, such as MAH-CET. Much of the preparation is shared; what they add is at the end of the <a href="#/syllabus">Learn</a> page, and mocks for them are under <a href="#/exam">Tests</a>.'],
+  ['How long is a CAT score valid?', 'For the IIMs, one admission season. You take the exam again for the next.'],
+]],
+];
