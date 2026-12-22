@@ -70,12 +70,10 @@ The question, its solution and the conversation are sent to Anthropic. Names and
 Do this once:
 
 1. `npx wrangler login`
-2. `npx wrangler d1 create cat-portal`, then copy the `database_id` it prints into `wrangler.jsonc`.
-3. `npm run db:remote` to create the tables.
-4. `npm run deploy`, which runs the tests and then publishes. It prints your address, ending in `workers.dev`.
-5. `npx wrangler secret put SIGNUP_CODE` and type an invite code. Share the code with friends. Until you set one, nobody can sign up on the live site.
+2. `npm run deploy`, which runs the tests and then publishes. It prints your address, ending in `workers.dev`.
+3. `npx wrangler secret put SIGNUP_CODE` and type an invite code. Share the code with friends. Until you set one, nobody can sign up on the live site.
 
-After that, `npm run deploy` publishes each change.
+The database and its tables are created automatically. After that, `npm run deploy` publishes each change. If the repository is connected to Cloudflare Workers Builds, pushing to `main` publishes too; add `SIGNUP_CODE` under the Worker's Settings, Variables and Secrets.
 
 ## How it works
 
