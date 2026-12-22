@@ -2,13 +2,14 @@
 
 The project needs Node.js 22 or newer. Install dependencies with `npm ci`.
 
-The `Start application` workflow applies the D1 migrations locally, then runs
-the Cloudflare Worker preview on port 5000:
+Add `SIGNUP_CODE` under Replit Secrets. The `Start application` workflow applies
+the D1 migrations locally and runs the Cloudflare Worker preview on port 5000.
+It passes the secret to Wrangler through a short-lived, private temporary file;
+the invite code is not stored in source control.
 
 ```sh
-npm run predev && npx wrangler dev --ip 0.0.0.0 --port 5000
+npm run predev && node scripts/start-replit.mjs
 ```
 
-No Cloudflare account or secrets are needed for local development. The local
-D1 database is created under `.wrangler/`. To run the project's tests, use
-`npm test`.
+The local D1 database is created under `.wrangler/`. To run the project's
+tests, use `npm test`.
