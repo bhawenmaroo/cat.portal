@@ -54,6 +54,7 @@ function draw() {
       ${q.type === 'mc' ? `<div class="opts" role="radiogroup" aria-label="Options">${q.o.map((o, k) => `<button role="radio" aria-checked="${+a === k && a !== undefined && a !== ''}" class="opt ${open ? (k === q.a ? 'right' : +a === k ? 'wrong' : '') : ''}" data-t="pick" data-k="${k}" ${open ? 'disabled' : ''}><i class="bub">${'ABCD'[k]}</i><span>${o}</span></button>`).join('')}</div>`
         : `<div class="tita"><label for="tita">Your answer</label><input id="tita" inputmode="text" autocomplete="off" value="${esc(a ?? '')}" ${open ? 'disabled' : ''}>${open ? '' : `<div class="pad">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '−', '0', '.'].map((k) => `<button data-t="pad" data-k="${k}">${k}</button>`).join('')}<button data-t="back" class="wide">Delete</button></div>`}</div>`}
       ${open ? `<div class="sol ${ok ? 'good' : 'bad'}"><b>${ok === null ? 'Not answered.' : ok ? 'Right.' : 'Not right.'} Answer: ${q.type === 'mc' ? 'ABCD'[q.a] : esc(q.a)}</b><p>${q.sol}</p><p class="ask-row">${askAboutQuestion(q, a)}</p></div>` : ''}
+      ${untimed() && !open ? `<p class="ask-row">${askAboutQuestion(q, a, true)}</p>` : ''}
       ${q.src ? `<p class="src">${esc(q.src)}</p>` : ''}
     </section>
     <aside class="t-pal" aria-label="Question palette"><div class="pal">${items.map((_, i) => `<button class="p ${stateOf(i)} ${i === run.i ? 'cur' : ''}" data-t="go" data-k="${i}" aria-label="Question ${i + 1}, ${STATES[stateOf(i)]}">${i + 1}</button>`).join('')}</div>

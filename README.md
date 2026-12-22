@@ -34,7 +34,7 @@ A numbered paper has the same questions for everyone. Quant and DILR have new nu
 
 ## Ask Claude
 
-People with an account can ask Claude about any question they have finished, a topic, or their preparation. It never appears during a timed exam. It is off until you add an API key.
+People with an account can ask Claude about any question they have finished, a topic, or their preparation. It opens as a small window over the page, and closing it leaves you where you were. It never appears during a timed exam. It is off until you add an API key.
 
 1. Create a key in the [Claude Console](https://platform.claude.com). Set a low monthly spend limit there first.
 2. On your computer, make a file called `.dev.vars` beside `package.json` with one line, `ANTHROPIC_API_KEY=your-key`, then restart `npm run dev`. Git ignores this file.
@@ -74,7 +74,7 @@ After that, `npm run deploy` publishes each change.
 | `public/js/data/` | Questions, passages and notes |
 | `public/js/exam.js` | The exam hall: choosing a paper and checking in |
 | `public/js/data/papers.js` | The format of each CAT from 2007 to 2026, and links to the actual papers |
-| `public/js/tutor.js` | The Ask Claude panel |
+| `public/js/tutor.js` | The Ask Claude pop-up |
 | `src/ask.js` | Sends questions to Claude; holds the instructions it follows |
 | `src/worker.js` | Accounts and saved progress |
 | `migrations/` | Database tables |

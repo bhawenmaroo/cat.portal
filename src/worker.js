@@ -150,6 +150,25 @@ const routes = {
     return askClaude(env, messages);
   },
 
+  // Ranks on one paper. Only people who chose to share are listed, and only they can look.
+  'GET /api/board': async ({ req, db, url }) => {
+    const u = await currentUser(req, db), spec = url.searchParams.get('spec') || '';
+    if (!/^(mock|mini|module|sectional|daily|paper):[A-Za-z0-9:-]{1,30}$/.test(spec)) throw new HttpError(400, 'Ranks are only kept for numbered papers.');
+    const { results } = await db.prepare(
+      `SELECT u.id, u.display_name AS name, i.value FROM users u
+       CROSS JOIN items s ON s.user_id = u.id AND s.key = 'share' AND s.value = 'true'
+       CROSS JOIN items i ON i.user_id = u.id AND i.key >= 'attempt:' AND i.key < 'attempt;' AND i.value IS NOT NULL
+       WHERE json_extract(i.value, '$.spec') = ?`).bind(spec).all();
+    const first = new Map(), num = (x) => (Number.isFinite(x) ? x : 0);
+    for (const r of results) {
+      const a = JSON.parse(r.value), row = { name: r.name, me: r.id === u.id, score: num(a.score), right: num(a.right), wrong: num(a.wrong), time: num(a.time), ts: num(a.ts) };
+      if (!first.has(r.id) || row.ts < first.get(r.id).ts) first.set(r.id, row);
+    }
+    if (!(await db.prepare("SELECT 1 FROM items WHERE user_id = ? AND key = 'share' AND value = 'true'").bind(u.id).first())) throw new HttpError(403, 'Share your own scores to see ranks.');
+    const rows = [...first.values()].sort((x, y) => y.score - x.score || x.time - y.time);
+    return json({ rows: rows.map(({ ts, ...r }) => ({ ...r, rank: 1 + rows.filter((x) => x.score > r.score).length })).filter((r, i) => i < 50 || r.me) });
+  },
+
   // Everything except the bulky per-question test records, which load one at a time.
   'GET /api/items': async ({ req, db, url }) => {
     const u = await currentUser(req, db);

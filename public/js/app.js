@@ -5,7 +5,7 @@ import * as player from './player.js';
 import { TASK, TOPIC } from './syllabus.js';
 import { clean } from './engine.js';
 import { ask, esc } from './ui.js';
-import { setTutor } from './tutor.js';
+import { keepReturn, returnTo, setTutor } from './tutor.js';
 
 const app = document.getElementById('app');
 const NAV = [['today', 'Today'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['exam', 'Exams'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review']];
@@ -32,10 +32,18 @@ async function render(keep = false) {
   if (!who || who.guest) app.innerHTML = `<header class="top"><div><a class="brand" href="#/exam"><i></i>CAT 2027 exams</a><span class="grow"></span><a href="#/login" class="small">Log in</a><a href="#/signup" class="small">Create an account</a></div></header><main class="page">${html}</main>`;
   else app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><button type="button" class="link small" data-ask="general">Ask Claude</button><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
   if (keep) { scrollTo(0, y); if (focus) app.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else scrollTo(0, 0);
+  if (now === 'result') board(mine);
   document.title = `${app.querySelector('h1')?.textContent || 'CAT 2027'} · CAT 2027 Portal`;
 }
 store.onStatus((s) => { const el = document.getElementById('sync'); if (el) { el.textContent = SYNC[s]; el.className = 'sync ' + s; } });
 
+// Ranks load after the page, so a slow connection never holds up the solutions.
+async function board(mine) {
+  const el = document.getElementById('board'); if (!el) return;
+  await store.flush(); if (store.status() === 'saving') await new Promise((r) => setTimeout(r, 900));
+  let html; try { html = V.boardTable(await store.board(el.dataset.spec)); } catch { html = '<p class="muted">Ranks could not be loaded.</p>'; }
+  if (mine === drawn) el.innerHTML = html;
+}
 const afterTest = (id) => { filter = 'wrong'; const h = id ? `#/result/${id}` : '#/mistakes'; if (location.hash === h) render(); else location.hash = h; };
 async function startTest(spec, task, prebuilt, opts) {
   // Full mocks go through the exam check-in page.
@@ -66,6 +74,16 @@ const acts = {
     if (!items.length) { await ask({ title: 'Could not load your mistakes', body: '<p>Check your connection and try again.</p>', yes: 'Close', no: '' }); return render(true); }
     startTest(null, null, { id: Date.now().toString(36), spec: 'mistakes', kind: 'mistakes', title: 'Mistake review', sections: [{ sec: items[0].sec, minutes: 0, items }] });
   },
+  jump: async (b) => { filter = 'all'; await render(true); const el = document.getElementById(b.dataset.to); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); },
+  save: (b) => { const k = 'saved:' + b.dataset.q; store.set(k, store.get(k) ? null : { topic: b.dataset.topic, ts: Date.now(), note: '' }); render(true); },
+  show: async (b) => { b.disabled = true; try { document.getElementById(b.dataset.to).innerHTML = await V.savedQuestion(b.dataset.q); b.remove(); } catch (e) { b.disabled = false; b.textContent = e.offline ? 'Offline. Try again' : 'Could not open it. Try again'; } },
+  saved: async (b) => {
+    b.disabled = true; const items = [];
+    for (const [key] of V.savedList().slice(0, 20)) { const [id, i, j] = key.split('.'); try { items.push((await store.detail(id)).sections[i].items[j]); } catch {} }
+    if (!items.length) { await ask({ title: 'Could not load your saved questions', body: '<p>Check your connection and try again.</p>', yes: 'Close', no: '' }); return render(true); }
+    startTest(null, null, { id: Date.now().toString(36), spec: 'mistakes', kind: 'mistakes', title: 'Saved questions', sections: [{ sec: items[0].sec, minutes: 0, items }] });
+  },
+  share: (b) => { store.set('share', b.dataset.v === '1' ? true : null); render(true); },
   forget: async () => { if (await ask({ title: 'Remove your results from this device?', body: '<p>Your scores and answers as a guest will be deleted. This cannot be undone.</p>', yes: 'Remove', danger: true })) { store.forgetGuest(); location.hash = '#/exam'; render(); } },
   theme: (b) => { if (b.dataset.v) localStorage.setItem('cat:theme', b.dataset.v); else localStorage.removeItem('cat:theme'); applyTheme(); render(true); },
   logout: async () => { try { await store.logout(); } catch (e) { document.getElementById('logout-err').textContent = e.message; } },
@@ -83,7 +101,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('toggle', (e) => { if (e.target.dataset?.topic) V.keepOpen(e.target.dataset.topic, e.target.open); }, true);
 
 const showCode = (code) => ask({ title: 'Save your recovery code', body: `<p>This is the only way back in if you forget your password. It is shown once.</p><p class="code-box">${code}</p>`, yes: 'I have saved it', no: '' });
-const home = async () => { history.replaceState(null, '', '#/today'); await render(); };
+const home = async (to = returnTo()) => { history.replaceState(null, '', to?.hash || '#/today'); await render(); if (to) scrollTo(0, to.y); };
 const forms = {
   checkin: async (f, el) => {
     const { spec, task } = el.dataset;
@@ -91,7 +109,7 @@ const forms = {
     if (f.full) document.documentElement.requestFullscreen?.().catch(() => {});
     await startTest(spec, task, null, { strict: !!f.strict, name: f.name.trim().slice(0, 40) });
   },
-  login: async (f) => { await store.login(f); await home(); },
+  login: async (f) => { const to = returnTo(); try { await store.login(f, !!to && !!store.user()?.guest); } catch (e) { keepReturn(to); throw e; } await home(to); },
   signup: async (f) => { const c = await store.signup(f); await home(); await showCode(c); },
   reset: async (f) => { const c = await store.reset(f); await home(); await showCode(c); },
   password: async (f) => { const c = await store.changePassword(f.old, f.password); await render(true); await showCode(c); },
@@ -103,6 +121,7 @@ const forms = {
     else { if (clean(f.a) === '' || isNaN(clean(f.a))) throw new Error('A typed answer must be a number.'); q = { ...q, type: 'tita', a: clean(f.a) }; }
     store.set('own:' + Date.now().toString(36), q); render(true);
   },
+  note: (f, el) => { const k = 'saved:' + el.dataset.q; store.set(k, { ...store.get(k), note: f.note.trim() }); el.querySelector('small').textContent = 'Saved'; },
   review: (f, el) => { store.set('review:' + el.dataset.week, f.text.trim() || null); render(true); },
   settings: (f) => {
     if (f.start >= f.end) throw new Error('The finish date must be after the start date.');

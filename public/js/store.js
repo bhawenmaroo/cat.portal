@@ -24,8 +24,10 @@ async function derive(username, password) {
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 export const config = () => api('GET', 'config');
+export const board = async (spec) => (await api('GET', 'board?spec=' + encodeURIComponent(spec))).rows;
 export async function signup({ username, password, name, invite }) { const r = await api('POST', 'signup', { username, name, invite, key: await derive(username, password) }), before = guestRecords(); await open(r.user); for (const [k, v] of before) set(k, v); forgetGuest(); return r.recovery; }
-export async function login({ username, password }) { const r = await api('POST', 'login', { username, key: await derive(username, password) }); await open(r.user); }
+// `bring` moves a guest's results in, for someone who logs in from one of their own results.
+export async function login({ username, password }, bring = false) { const r = await api('POST', 'login', { username, key: await derive(username, password) }), before = bring ? guestRecords() : []; await open(r.user); if (bring) { for (const [k, v] of before) set(k, v); forgetGuest(); } }
 export async function reset({ username, password, recovery }) { const r = await api('POST', 'reset', { username, recovery, key: await derive(username, password) }); await open(r.user); return r.recovery; }
 export async function changePassword(oldPassword, password) { const u = state.user.username; return (await api('POST', 'password', { oldKey: await derive(u, oldPassword), key: await derive(u, password) })).recovery; }
 export async function logout() { await flush(); if (state.queue.size) throw new Error('Some progress has not reached the server yet. Reconnect before logging out.'); await api('POST', 'logout', {}); const id = state.user.id; for (const k of Object.keys(localStorage)) if (k.startsWith(`cat:${id}:`)) localStorage.removeItem(k); localStorage.removeItem('cat:user'); location.hash = ''; location.reload(); }
