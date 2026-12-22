@@ -1,10 +1,10 @@
 // Page content. Each view returns HTML; app.js handles clicks.
 import * as store from './store.js';
 import { SECTIONS, TOPICS, TOPIC, TASKS, TASK, ALL, TESTS } from './syllabus.js';
-import { DEFAULTS, baseline, dueToday, upcoming, missed, addDays, daysBetween, weekday, localToday } from './scheduler.js';
+import { DEFAULTS, baseline, schedule, dueToday, upcoming, missed, addDays, daysBetween, weekday, localToday } from './scheduler.js';
 import { NOTES } from './data/notes.js';
 import { percentile, isRight, marks, SECTION_TARGET, FRESH_MOCKS } from './engine.js';
-import { esc, plural, hours, niceDate, pc, clock, lineChart } from './ui.js';
+import { esc, plural, hours, niceDate, pc, clock, lineChart, dayProgress } from './ui.js';
 import { unfinished } from './player.js';
 import { askAboutQuestion, askAboutTopic } from './tutor.js';
 
@@ -18,30 +18,40 @@ const sum = (a) => a.reduce((x, y) => x + y, 0);
 let base = { key: '', plan: null };
 export function basePlan() { const s = settings(), key = JSON.stringify([s.start, s.end, s.load]); if (base.key !== key) base = { key, plan: baseline(s) }; return base.plan; }
 
+// Before the plan starts, the first two days' open tasks are offered as a head start.
+const dueNow = (t, s) => (t < s.start ? [...schedule(isDone, s.start, s).values()].slice(0, 2).flat() : dueToday(isDone, t, s, basePlan()));
 // Today's list is fixed when the day is first opened, so ticking things off never pulls in more work.
 export function todayIds() {
-  const t = today(), s = settings();
-  if (t < s.start) return [];
-  const saved = store.get('day:' + t);
+  const t = today(), saved = store.get('day:' + t);
   if (saved) return saved.ids.filter((id) => TASK[id]);
-  const ids = dueToday(isDone, t, s, basePlan());
+  const ids = dueNow(t, settings());
   store.set('day:' + t, { ids });
   return ids;
 }
 export function replanToday() {
-  const t = today(), s = settings();
-  if (t < s.start) return store.get('day:' + t) && store.set('day:' + t, null);
+  const t = today();
   const kept = (store.get('day:' + t)?.ids || []).filter((id) => store.get('task:' + id) === t);
-  store.set('day:' + t, { ids: [...new Set([...kept, ...dueToday(isDone, t, s, basePlan())])] });
+  store.set('day:' + t, { ids: [...new Set([...kept, ...dueNow(t, settings())])] });
 }
-export const comingUp = () => upcoming(isDone, today(), todayIds(), settings(), basePlan());
+export const comingUp = () => upcoming(isDone, today(), today() < settings().start ? [] : todayIds(), settings(), basePlan());
+// A day's list is what was planned for it plus anything else finished that day.
+export const dayList = (d, by = doneOn()) => [...new Set([...(d === today() ? todayIds() : (store.get('day:' + d)?.ids || []).filter((id) => TASK[id])), ...(by.get(d) || [])])];
+export const doneBy = (id, d) => { const x = store.get('task:' + id); return !!x && x <= d; };
+// `keep` leaves an unticked task listed under the day it was done, so it can be ticked again.
+export function toggleTask(id, keep) {
+  const was = store.get('task:' + id);
+  if (!was) { todayIds(); store.set('task:' + id, today()); return; }
+  const ids = store.get('day:' + was)?.ids || [];
+  if ((keep || was < today()) && !ids.includes(id)) store.set('day:' + was, { ids: [...ids, id] });
+  store.set('task:' + id, null);
+}
 export function addMore() {
   const ids = todayIds(), extra = [], next = [...comingUp().values()].flat();
   for (const sec of SECS) { const id = next.find((x) => TASK[x].sec === sec); if (id) extra.push(id); }
   store.set('day:' + today(), { ids: [...ids, ...extra] });
 }
 
-const doneOn = () => { const m = new Map(); for (const [id, d] of store.list('task:')) if (TASK[id]) m.set(d, [...(m.get(d) || []), id]); return m; };
+export const doneOn = () => { const m = new Map(); for (const [id, d] of store.list('task:')) if (TASK[id]) m.set(d, [...(m.get(d) || []), id]); return m; };
 function dayStates() {
   const by = doneOn(), t = today(), s = settings(), plan = basePlan(), out = [];
   for (const [d, ids] of plan) {
@@ -54,9 +64,9 @@ function dayStates() {
 }
 export function streak() { const days = new Set([...doneOn().keys(), ...store.list('attempt:').map(([, a]) => a.date)]); let d = today(), n = 0; if (!days.has(d)) d = addDays(d, -1); while (days.has(d)) { n++; d = addDays(d, -1); } return n; }
 
-const taskRow = (id, { check = true, showTopic = true } = {}) => {
+export const taskRow = (id, { check = true, showTopic = true, note = '' } = {}) => {
   const t = TASK[id], done = isDone(id), top = t.topic && TOPIC[t.topic], go = t.go.startsWith('#') ? `<a class="btn ghost small" href="${t.go}">Open</a>` : `<button class="btn ghost small" data-act="start" data-spec="${t.go}" data-task="${id}">Start</button>`;
-  return `<li class="task ${done ? 'done' : ''}">${check ? `<button class="fill" role="checkbox" aria-checked="${done}" aria-label="${esc(t.title)}${top ? ', ' + esc(top.name) : ''}" data-act="toggle" data-id="${id}" data-focus="${id}"></button>` : '<span></span>'}<span class="t">${t.title}<span class="m">${showTopic && top ? `${top.code} ${top.name}, ` : ''}${hours(t.min)}${t.qs ? `, ${t.qs} questions` : ''}</span></span>${done ? '' : go}</li>`;
+  return `<li class="task ${done ? 'done' : ''}">${check ? `<button class="fill" role="checkbox" aria-checked="${done}" aria-label="${esc(t.title)}${top ? ', ' + esc(top.name) : ''}" data-act="toggle" data-id="${id}" data-focus="${id}"></button>` : '<span></span>'}<span class="t">${t.title}<span class="m">${showTopic && top ? `${top.code} ${top.name}, ` : ''}${hours(t.min)}${t.qs ? `, ${t.qs} questions` : ''}${note}</span></span>${done ? '' : go}</li>`;
 };
 
 function sheet() {
@@ -76,17 +86,18 @@ function paceTable() {
 
 export function todayView() {
   const t = today(), s = settings(), total = daysBetween(s.start, s.end) + 1, ids = todayIds(), run = unfinished();
-  const before = t < s.start, wait = daysBetween(t, s.start), left = ids.filter((id) => !isDone(id)), exam = daysBetween(t, s.exam);
+  const before = t < s.start, wait = daysBetween(t, s.start), list = dayList(t), left = ids.filter((id) => !isDone(id)), exam = daysBetween(t, s.exam);
   const slipped = before ? [] : missed(isDone, t, (d) => store.get('day:' + d)?.ids, s);
   const title = before ? `Your plan starts in ${plural(wait, 'day')}` : t > s.end ? 'The plan has ended' : `Day ${daysBetween(s.start, t) + 1} of ${total}`;
-  const lead = before ? `The first day is ${niceDate(s.start, { day: 'numeric', month: 'long' })}. You can already take tests and read the notes, or start the plan early.` : t > s.end ? 'Anything still open is listed below.' : ids.length === 0 ? 'Nothing is planned today. Rest, or bring some work forward.' : left.length ? `${plural(left.length, 'task')} left today, about ${hours(minutes(left))}. CAT is ${plural(exam, 'day')} away.` : 'Everything for today is done.';
-  const groups = [...SECS, 'TEST'].map((sec) => [sec, ids.filter((id) => TASK[id].sec === sec)]).filter(([, x]) => x.length);
-  const preview = before ? [...basePlan()].find(([d]) => d === s.start)[1].concat([...basePlan()][1]?.[1] || []) : [];
+  const lead = before ? `The first day is ${niceDate(s.start, { day: 'numeric', month: 'long' })}. You can tick off the first tasks now as a head start, or start the plan today.` : t > s.end ? 'Anything still open is listed below.' : ids.length === 0 ? 'Nothing is planned today. Rest, or bring some work forward.' : left.length ? `${plural(left.length, 'task')} left today, about ${hours(minutes(left))}. CAT is ${plural(exam, 'day')} away.` : 'Everything for today is done.';
+  const groups = [...SECS, 'TEST'].map((sec) => [sec, list.filter((id) => TASK[id].sec === sec)]).filter(([, x]) => x.length);
   return `<div class="head"><h1>${title}</h1><p>${lead}</p></div>
   ${run ? `<div class="note row between"><p><b>${esc(run.test.title)}</b> is unfinished.</p><div class="row"><button class="btn small" data-act="resume">Continue</button><button class="btn ghost small" data-act="discard">Discard</button></div></div>` : ''}
   ${slipped.length ? `<div class="note"><p>${plural(slipped.length, 'task')} from earlier days ${slipped.length === 1 ? 'is' : 'are'} still open. ${s.carry === 'stack' ? 'They have been added to today.' : `They have been spread over the ${plural(Math.max(1, daysBetween(t, s.end) + 1), 'day')} that remain.`}</p></div>` : ''}
-  ${before ? `<div class="row"><button class="btn" data-act="early">Start the plan today</button><a class="btn ghost" href="#/tests">Take a test</a></div><section class="stack"><h2>How it begins</h2><div class="card"><ul class="tasks">${preview.map((id) => taskRow(id, { check: false })).join('')}</ul></div></section>` : `<section class="three">${groups.map(([sec, x]) => `<div class="stack ${sec}"><h2 class="sec-h">${sec === 'TEST' ? 'Tests' : SECTIONS[sec].short}<span>${hours(minutes(x))}</span></h2><ul class="tasks">${x.map((id) => taskRow(id)).join('')}</ul></div>`).join('')}</section>
-  <div class="row"><button class="btn ghost" data-act="more">Bring work forward</button></div>`}
+  ${dayProgress(list.filter(isDone).length, list.length, "Today's progress")}
+  ${before ? '<div class="row"><button class="btn" data-act="early">Start the plan today</button><a class="btn ghost" href="#/tests">Take a test</a></div>' : ''}
+  <section class="three">${groups.map(([sec, x]) => `<div class="stack ${sec}"><h2 class="sec-h">${sec === 'TEST' ? 'Tests' : SECTIONS[sec].short}<span>${hours(minutes(x))}</span></h2><ul class="tasks">${x.map((id) => taskRow(id)).join('')}</ul></div>`).join('')}</section>
+  <div class="row">${before ? '' : '<button class="btn ghost" data-act="more">Bring work forward</button>'}<a class="btn ghost" href="#/board">See my progress board</a></div>
   <section class="stack"><h2>The road to ${niceDate(s.end, { day: 'numeric', month: 'long' })}</h2><div class="card">${sheet()}</div></section>
   <section class="stack"><h2>What is left</h2><div class="card">${paceTable()}</div></section>`;
 }
@@ -233,14 +244,15 @@ export async function reviewView(week) {
 
 export function settingsView(theme) {
   const s = settings(), D = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  return `<div class="head"><h1>Settings</h1><p>Signed in as ${esc(store.user().name)} (${esc(store.user().username)}).</p></div>
+  return `<div class="head"><h1>Profile and settings</h1><p>Signed in as ${esc(store.user().name)} (${esc(store.user().username)}).</p></div>
   <section class="two"><form class="card stack" data-form="settings"><h2>Study plan</h2><div class="row"><div class="field grow"><label for="s1">Start</label><input id="s1" name="start" type="date" value="${s.start}" required></div><div class="field grow"><label for="s2">Finish by</label><input id="s2" name="end" type="date" value="${s.end}" required></div></div><div class="row" style="align-items:flex-start"><div class="field grow"><label for="s3">CAT date</label><input id="s3" name="exam" type="date" value="${s.exam}" required><small>28 November 2027 is a guess. Change it when the date is announced.</small></div><div class="field grow"><label for="s4">Target marks</label><input id="s4" name="target" type="number" min="30" max="200" value="${s.target}" required></div></div>
   <fieldset style="border:0;padding:0;margin:0" class="stack"><legend style="padding:0;font-weight:550;font-size:.92rem;margin-bottom:8px">When I miss a day</legend><label class="choice"><input type="radio" name="carry" value="spread" ${s.carry === 'spread' ? 'checked' : ''}><b>Spread it out</b><small>Missed work is divided over all the days left. Each day grows a little.</small></label><label class="choice"><input type="radio" name="carry" value="stack" ${s.carry === 'stack' ? 'checked' : ''}><b>Add it to the next day</b><small>Everything missed waits for you tomorrow.</small></label></fieldset>
   <fieldset style="border:0;padding:0;margin:0"><legend style="padding:0;font-weight:550;font-size:.92rem;margin-bottom:8px">How much study on each day</legend><div class="row">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<div class="field" style="width:118px"><label for="l${i}">${D[i]}</label><select id="l${i}" name="load${i}">${[[0, 'Rest'], [0.5, 'Light'], [1, 'Normal'], [1.4, 'Longer'], [2, 'Double']].map(([v, n]) => `<option value="${v}" ${s.load[i] === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`).join('')}</div></fieldset><p class="err" role="alert"></p><button class="btn">Save plan</button></form>
   <div class="stack"><div class="card stack"><h2>Appearance</h2><div class="pick" role="group" aria-label="Theme">${[['', 'Match device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, n]) => `<button data-act="theme" data-v="${v}" aria-pressed="${(theme || '') === v}">${n}</button>`).join('')}</div></div>
   <form class="card stack" data-form="password"><h2>Change password</h2><input type="text" name="username" autocomplete="username" value="${esc(store.user().username)}" hidden><div class="field"><label for="p0">Current password</label><input id="p0" name="old" type="password" autocomplete="current-password" required></div><div class="field"><label for="p1">New password</label><input id="p1" name="password" type="password" autocomplete="new-password" minlength="8" required></div><p class="err" role="alert"></p><button class="btn ghost">Change password</button></form>
   <div class="card stack"><h2>Ranks</h2><p class="muted">${store.get('share') ? 'Your name and scores are shown to others who share theirs.' : 'Your scores are private. Share them to see ranks on each paper.'}</p><div><button class="btn ghost" data-act="share" data-v="${store.get('share') ? 0 : 1}">${store.get('share') ? 'Stop sharing my scores' : 'Share my scores'}</button></div></div>
-  <div class="card stack"><h2>Your data</h2><p class="muted">Download everything saved in your account as one file.</p><div class="row"><button class="btn ghost" data-act="export">Download my data</button><button class="btn ghost" data-act="logout">Log out</button></div><p class="err" id="logout-err" role="alert"></p></div></div></section>`;
+  <div class="card stack"><h2>Your data</h2><p class="muted">Download everything saved in your account as one file.</p><div class="row"><button class="btn ghost" data-act="export">Download my data</button><button class="btn ghost" data-act="logout">Log out</button></div><p class="err" id="logout-err" role="alert"></p></div>
+  <form class="card stack danger-zone" data-form="remove"><h2>Delete account</h2><p class="muted">Permanently removes your account, ticked tasks, test results and notes. This cannot be undone. Download your data first if you want a copy.</p><input type="text" name="username" autocomplete="username" value="${esc(store.user().username)}" hidden><div class="field"><label for="del">Your password</label><input id="del" name="password" type="password" autocomplete="current-password" required></div><p class="err" role="alert"></p><button class="btn danger">Delete my account</button></form></div></section>`;
 }
 
 export function authView(mode, cfg) {

@@ -32,6 +32,14 @@ export async function reset({ username, password, recovery }) { const r = await 
 export async function changePassword(oldPassword, password) { const u = state.user.username; return (await api('POST', 'password', { oldKey: await derive(u, oldPassword), key: await derive(u, password) })).recovery; }
 export async function logout() { await flush(); if (state.queue.size) throw new Error('Some progress has not reached the server yet. Reconnect before logging out.'); await api('POST', 'logout', {}); const id = state.user.id; for (const k of Object.keys(localStorage)) if (k.startsWith(`cat:${id}:`)) localStorage.removeItem(k); localStorage.removeItem('cat:user'); location.hash = ''; location.reload(); }
 
+export async function deleteAccount(password) {
+  const { id, username } = state.user;
+  await api('POST', 'delete-account', { key: await derive(username, password) });
+  clearTimeout(timer); clearTimeout(cacheTimer); state.queue.clear(); state.user = null;
+  for (const k of Object.keys(localStorage)) if (k.startsWith(`cat:${id}:`)) localStorage.removeItem(k);
+  localStorage.removeItem('cat:user'); location.hash = ''; location.reload();
+}
+
 const key = (k) => `cat:${state.user.id}:${k}`;
 const readLocal = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const writeLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
