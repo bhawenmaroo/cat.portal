@@ -3,6 +3,8 @@
   "name": "cat-portal",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  // Keeps server errors visible under the Worker's Logs tab on Cloudflare.
+  "observability": { "enabled": true },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

@@ -24,6 +24,7 @@ async function derive(username, password) {
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 export const config = () => api('GET', 'config');
+export const overview = () => api('GET', 'admin');
 export const board = async (spec) => (await api('GET', 'board?spec=' + encodeURIComponent(spec))).rows;
 export async function signup({ username, password, name, invite }) { const r = await api('POST', 'signup', { username, name, invite, key: await derive(username, password) }), before = guestRecords(); await open(r.user); for (const [k, v] of before) set(k, v); forgetGuest(); return r.recovery; }
 // `bring` moves a guest's results in, for someone who logs in from one of their own results.

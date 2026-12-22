@@ -71,6 +71,10 @@ These optional settings go in the same places:
 
 The question, its solution and the conversation are sent to Anthropic. Names and usernames are not. Conversations are not saved in the portal. The default model requires Anthropic to keep requests for 30 days.
 
+## The owner's page
+
+Create your own account, then set `ADMIN_USERNAME` to its username (on Cloudflare: the Worker's Settings, Variables and Secrets, type Secret). That account gets an **Admin** link showing every account, when it last saved, tasks ticked and recent test scores. It does not show essays, notes or answers.
+
 ## Put it on Cloudflare
 
 Do this once:

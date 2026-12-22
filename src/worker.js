@@ -6,6 +6,7 @@
 
 import { askClaude, readAsk } from './ask.js';
 import { ensureSchema } from './schema.js';
+import { isAdmin, overview } from './admin.js';
 
 const DAY = 864e5;
 const SESSION_DAYS = 60;
@@ -78,7 +79,7 @@ async function currentUser(req, db) {
   return user;
 }
 const limitOf = (v, normal) => (/^\d+$/.test(v || '') ? +v : normal);
-const publicUser = (u) => ({ id: u.id, username: u.username, name: u.display_name });
+const publicUser = (env, u) => ({ id: u.id, username: u.username, name: u.display_name, ...(isAdmin(env, u) && { admin: true }) });
 const recoveryCode = () => random(10).match(/.{5}/g).join('-');
 
 const routes = {
@@ -99,19 +100,19 @@ const routes = {
        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING`)
       .bind(id, username, name, salt, await sha(salt + key), await sha(salt + recovery), Date.now()).run();
     if (!made.meta.changes) throw new HttpError(409, 'That username is taken.');
-    return json({ user: { id, username, name }, recovery }, 201, await openSession(db, id, url));
+    return json({ user: publicUser(env, { id, username, display_name: name }), recovery }, 201, await openSession(db, id, url));
   },
 
-  'POST /api/login': async ({ req, db, url, ip }) => {
+  'POST /api/login': async ({ req, env, db, url, ip }) => {
     const { username, key } = credentials(await body(req));
     await throttle(db, `login:${ip}:${username}`, 10, 15);
     const u = await db.prepare('SELECT * FROM users WHERE username = ?').bind(username).first();
     if (!u || !same(await sha(u.salt + key), u.key_hash)) throw new HttpError(401, 'Username or password is not right.');
     await db.prepare('DELETE FROM throttle WHERE key = ?').bind(`login:${ip}:${username}`).run();
-    return json({ user: publicUser(u) }, 200, await openSession(db, u.id, url));
+    return json({ user: publicUser(env, u) }, 200, await openSession(db, u.id, url));
   },
 
-  'POST /api/reset': async ({ req, db, url, ip }) => {
+  'POST /api/reset': async ({ req, env, db, url, ip }) => {
     const b = await body(req);
     const { username, key } = credentials(b);
     await throttle(db, `reset:${ip}`, 10, 60);
@@ -119,7 +120,7 @@ const routes = {
     const code = String(b.recovery || '').trim().toLowerCase();
     if (!u || !same(await sha(u.salt + code), u.recovery_hash)) throw new HttpError(401, 'Username or recovery code is not right.');
     const recovery = await setPassword(db, u.id, key);
-    return json({ user: publicUser(u), recovery }, 200, await openSession(db, u.id, url));
+    return json({ user: publicUser(env, u), recovery }, 200, await openSession(db, u.id, url));
   },
 
   'POST /api/password': async ({ req, db, url, ip }) => {
@@ -138,15 +139,22 @@ const routes = {
   },
 
   // Removes the account and everything saved under it. The password is asked again.
-  'POST /api/delete-account': async ({ req, db, url }) => {
+  'POST /api/delete-account': async ({ req, env, db, url }) => {
     const u = await currentUser(req, db), b = await body(req);
+    // Deleting it would free the username for someone else to take over the owner's page.
+    if (isAdmin(env, u)) throw new HttpError(403, 'The owner account cannot be deleted. Remove ADMIN_USERNAME from the settings first.');
     await throttle(db, `delete:${u.id}`, 10, 15);
     if (!/^[0-9a-f]{64}$/.test(b.key || '') || !same(await sha(u.salt + b.key), u.key_hash)) throw new HttpError(403, 'Your password is not right.');
     await db.batch(['DELETE FROM items WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(u.id)));
     return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, url) });
   },
 
-  'GET /api/me': async ({ req, db }) => json({ user: publicUser(await currentUser(req, db)) }),
+  'GET /api/me': async ({ req, env, db }) => json({ user: publicUser(env, await currentUser(req, db)) }),
+
+  'GET /api/admin': async ({ req, env, db }) => {
+    if (!isAdmin(env, await currentUser(req, db))) throw new HttpError(403, 'Only the owner can see this page.');
+    return json(await overview(db, env));
+  },
 
   // Every answer costs the owner money, so it takes an account and there are two daily limits.
   'POST /api/ask': async ({ req, env, db }) => {
