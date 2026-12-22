@@ -1,0 +1,1 @@
+- [Replit preview origin](replit-preview-origin.md) — preview URLs with :5000 can fail strict same-origin checks; test with the public URL and Origin.
