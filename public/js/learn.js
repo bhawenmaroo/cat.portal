@@ -9,12 +9,13 @@ import { LESSONS_VARC } from './data/lessons-va.js';
 import { READS, GENRES } from './data/reads.js';
 import { GUIDE } from './data/guide.js';
 import { ROUNDS, readOf, quickSpec } from './guide.js';
+import { LESSONS_MORE } from './data/lessons-more.js';
 import { subShare } from './engine.js';
 import { askAbout } from './tutor.js';
 import { esc, plural } from './ui.js';
 import { taskRow, isDone } from './views.js';
 
-export const LESSONS = { ...LESSONS_VARC, ...LESSONS_DILR, ...LESSONS_QA };
+export const LESSONS = { ...LESSONS_VARC, ...LESSONS_DILR, ...LESSONS_QA, ...LESSONS_MORE };
 const SECS = ['VARC', 'DILR', 'QA'];
 const strip = (s) => String(s).replace(/<[^>]+>/g, ' ');
 const missing = (what, back, to) => `<div class="head"><h1>${what} not found</h1><p><a href="${to}">${back}</a></p></div>`;
@@ -24,8 +25,8 @@ const doneButton = (id) => (isDone(id) ? `<button class="btn ghost" data-act="to
 export function lessonView(id, arg) {
   const t = TOPIC[id], i = +arg, l = LESSONS[id]?.[i]; if (!t || !l) return missing('Lesson', 'Back to the syllabus', '#/syllabus');
   const [idea, steps, q1, a1, q2, a2, slip] = l, name = t.subs[i], all = TOPICS.filter((x) => x.sec === t.sec).flatMap((x) => x.subs.map((s, k) => [x.id, k, s])), at = all.findIndex((x) => x[0] === id && x[1] === i), before = all[at - 1], after = all[at + 1];
-  const n = t.sec === 'QA' ? 12 : t.sec === 'DILR' ? 10 : 8, own = t.sec === 'VARC' ? 0 : subShare(id, i, n);
-  const what = t.sec === 'VARC' ? `These questions cover all of ${t.name}, not only this lesson.` : own < n ? `The practice has ${own} questions on this and ${n - own} from the rest of the topic.` : 'All the practice questions are on this.';
+  const n = t.sec === 'QA' ? 12 : t.sec === 'DILR' ? 10 : 8, whole = t.sec === 'VARC' || t.bank, own = whole ? 0 : subShare(id, i, n);
+  const what = whole ? `These questions cover all of ${t.name}, not only this lesson.` : own < n ? `The practice has ${own} questions on this and ${n - own} from the rest of the topic.` : 'All the practice questions are on this.';
   const tasks = ['drill', 'a', 'b'].map((k) => `${id}.${i}.${k}`).filter((x) => TASK[x]).map((x) => taskRow(x, { showTopic: false })).join('');
   return `<div class="head"><p><a href="#/syllabus">Learn</a>, <a href="#/topic/${id}">${t.name}</a>, lesson ${i + 1} of ${t.subs.length}</p><h1>${name}</h1><p class="lead">${idea}</p></div>
   <section class="two"><div class="card notes"><h2>How to do it</h2><ol>${steps.map((s) => `<li>${s}</li>`).join('')}</ol></div><div class="card notes slip"><h2>The usual mistake</h2><p>${slip}</p></div>${example(1, q1, a1)}${example(2, q2, a2)}</section>

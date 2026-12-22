@@ -5,6 +5,7 @@ import { buildTest, SUB_EACH, subShare } from '../public/js/engine.js';
 import { LESSONS_QA } from '../public/js/data/lessons-qa.js';
 import { LESSONS_DILR } from '../public/js/data/lessons-lr.js';
 import { LESSONS_VARC } from '../public/js/data/lessons-va.js';
+import { LESSONS_MORE } from '../public/js/data/lessons-more.js';
 import { READS, GENRES } from '../public/js/data/reads.js';
 import { GUIDE } from '../public/js/data/guide.js';
 import { CLOZE } from '../public/js/data/cloze.js';
@@ -13,7 +14,7 @@ import { QUANT } from '../public/js/data/quant.js';
 import { DILR } from '../public/js/data/dilr.js';
 import { guideFor, quickSpec, practiceSpec } from '../public/js/guide.js';
 
-const LESSONS = { ...LESSONS_VARC, ...LESSONS_DILR, ...LESSONS_QA };
+const LESSONS = { ...LESSONS_VARC, ...LESSONS_DILR, ...LESSONS_QA, ...LESSONS_MORE };
 test('every concept in the syllabus has a complete lesson', () => {
   for (const t of TOPICS) {
     assert.equal(LESSONS[t.id]?.length, t.subs.length, t.id);
@@ -22,7 +23,7 @@ test('every concept in the syllabus has a complete lesson', () => {
   assert.deepEqual(Object.keys(LESSONS).sort(), TOPICS.map((t) => t.id).sort());
 });
 test('every Quant and DILR concept has its own practice, and no pattern is left out', () => {
-  for (const [bank, sec] of [[QUANT, 'QA'], [DILR, 'DILR']]) for (const t of TOPICS.filter((x) => x.sec === sec)) {
+  for (const [bank, sec] of [[QUANT, 'QA'], [DILR, 'DILR']]) for (const t of TOPICS.filter((x) => x.sec === sec && !x.bank)) {
     assert.equal(SUBS[t.id]?.length, t.subs.length, t.id); SUBS[t.id].forEach((s, i) => assert.ok(s.length && s.every((k) => bank[t.id][k]), `${t.id} ${i}`));
     assert.equal(new Set(SUBS[t.id].flat()).size, bank[t.id].length, t.id + ' has a pattern with no concept');
   }
@@ -30,7 +31,7 @@ test('every Quant and DILR concept has its own practice, and no pattern is left 
 test('concept practice has the size and share it promises', () => {
   for (const t of TOPICS) t.subs.forEach((s, i) => { for (const spec of [quickSpec(t, i), practiceSpec(t, i)]) {
     const T = buildTest(spec, [], 'x'), n = +spec.split(':')[2], items = T.sections[0].items; assert.ok(items.length >= n, spec + ' ' + items.length);
-    if (t.sec !== 'VARC') { assert.equal(items.length, n, spec); assert.equal(T.title || T.sections[0].name, s); }
+    if (t.bank) assert.equal(items.length, n, spec); else if (t.sec !== 'VARC') { assert.equal(items.length, n, spec); assert.equal(T.title || T.sections[0].name, s); }
     if (t.sec === 'QA') assert.ok(subShare(t.id, i, n) <= SUBS[t.id][i].length * SUB_EACH && subShare(t.id, i, n) >= Math.min(4, n));
   } });
 });
@@ -94,4 +95,18 @@ test('search finds the usual questions', async () => {
   const top = (q, want) => { const h = search(q).slice(0, 5); assert.ok(h.some((x) => x.href.startsWith(want)), `${q}: ${h.map((x) => x.href)}`); };
   for (const [q, w] of [['CI', '#/topic/interest'], ['compound interest', '#/topic/interest'], ['permutations', '#/topic/pnc'], ['HCF', '#/topic/hcf'], ['para jumbles', '#/topic/va-jumble'], ['escalator', '#/topic/races/4'], ['liars', '#/topic/lr-truth'], ['eligibility', '#/guide/apply'], ['negative marking', '#/guide/exam'], ['harmonic mean', '#/topic/progressions'], ['clock angle', '#/topic/races'], ['how many mocks should I take', '#/guide/prepare'], ['stars and bars', '#/topic/pnc/3'], ['fee', '#/guide/apply'], ['calculator', '#/guide/exam'], ['percentages', '#/topic/percent'], ['derangement', '#/topic/pnc/4'], ['assumption', '#/topic/rc-inference/4'], ['circle', '#/topic/circles']]) top(q, w);
   assert.deepEqual(search('zzqx'), []); assert.deepEqual(search(''), []);
+});
+test('worked examples on dates, clocks, letters and liars agree with a direct count', () => {
+  const day = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en', { weekday: 'long', timeZone: 'UTC' }), M = LESSONS_MORE, C = M['rs-calendar'];
+  assert.equal(day(2027, 1, 1), 'Friday'); assert.ok(C[1][5].startsWith(day(2027, 1, 26))); assert.equal(day(2026, 11, 10), 'Tuesday'); assert.ok(C[2][3].startsWith(day(2027, 11, 10))); assert.ok(C[2][5].startsWith(day(2028, 11, 10)));
+  const angle = (h, m) => { const x = Math.abs(30 * h - 5.5 * m); return Math.min(x, 360 - x); }; assert.ok(C[0][3].startsWith(angle(4, 20) + '°')); assert.ok(C[0][5].startsWith(angle(9, 30) + '°'));
+  const at = (c) => c.charCodeAt(0) - 64, map = (w, f) => [...w].map((c) => String.fromCharCode(64 + f(at(c)))).join(''), sum = (w) => [...w].reduce((a, c) => a + at(c), 0), K = M['rs-code'];
+  assert.equal(map('MAP', (x) => x + 2), 'OCR'); assert.ok(K[0][3].startsWith(map('SUN', (x) => x + 2))); assert.equal(map('CAT', (x) => 27 - x), 'XZG'); assert.ok(K[0][5].startsWith(map('DOG', (x) => 27 - x)));
+  assert.equal(sum('DOG'), 26); assert.ok(K[1][3].startsWith(String(sum('CAT')))); assert.equal(2 * sum('AT'), 42); assert.ok(K[1][5].startsWith(String(2 * sum('IN'))));
+  const cases = (n, ...says) => Array.from({ length: 1 << n }, (_, m) => Array.from({ length: n }, (_, i) => !!(m & (1 << i)))).filter((t) => says.every(([i, f]) => f(t) === t[i]));
+  assert.deepEqual(cases(3, [0, (t) => !t[1]], [1, (t) => !t[2]], [2, (t) => !t[0] && !t[1]]), [[false, true, false]]);
+  assert.deepEqual(cases(2, [0, (t) => !t[0] || !t[1]]), [[true, false]]);
+  assert.equal(cases(2, [0, (t) => !t[1]], [1, (t) => !t[0]]).length, 2);
+  assert.deepEqual(cases(3, [0, (t) => t[2]], [2, (t) => !t[1]], [1, (t) => t[0] !== t[2]]), [[true, false, true]]);
+  assert.ok(cases(2, [0, (t) => t[0] === t[1]]).every((t) => t[1])); assert.ok(cases(2, [0, (t) => t[0] !== t[1]]).every((t) => !t[1]));
 });

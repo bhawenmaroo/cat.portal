@@ -108,3 +108,18 @@ test('explanations point to an option by the letter it has on screen', () => {
   for (let i = 0; i < 40; i++) for (const q of topicQuestions('va-place', 8, 'letters' + i)) { assert.doesNotMatch(q.sol, /\{\d\}/); if (q.o?.includes(o[1])) { seen++; assert.ok(q.sol.includes('Option ' + 'ABCD'[q.o.indexOf(o[1])]), q.sol); } }
   assert.ok(seen > 5);
 });
+
+test('truth-teller puzzles have exactly the one answer they give', () => {
+  for (let s = 0; s < 40; s++) for (const q of topicQuestions('rs-binary', 5, 'truth' + s)) {
+    const said = [...q.q.matchAll(/(\w+) says: “(.+?)\.”/g)].map((m) => [m[1], m[2].toLowerCase()]), names = said.map((x) => x[0]);
+    assert.equal(said.length, 3);
+    const fits = [...Array(8).keys()].map((m) => [0, 1, 2].map((i) => !(m & (1 << i)))).filter((t) => said.every(([, text], i) => {
+      const [a, b] = names.map((n, k) => [text.indexOf(n.toLowerCase()), k]).filter(([p]) => p >= 0).sort((x, y) => x[0] - y[0]).map(([, k]) => k);
+      const holds = text.includes('same type') ? t[a] === t[b] : text.includes('exactly one') ? t[a] !== t[b] : text.includes('is a liar') ? !t[a] : t[a];
+      return holds === t[i];
+    }));
+    assert.equal(fits.length, 1, q.q);
+    const liars = names.filter((_, i) => !fits[0][i]);
+    assert.equal(q.o[q.a], !liars.length ? 'Nobody' : liars.length === 3 ? 'All three' : liars.join(' and '), q.q);
+  }
+});

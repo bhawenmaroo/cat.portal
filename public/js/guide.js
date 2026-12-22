@@ -3,8 +3,10 @@ import { TOPIC } from './syllabus.js';
 import { READS } from './data/reads.js';
 
 const QUIZ = { QA: 4, DILR: 5, VARC: 4 };
-export const quickSpec = (t, i) => (t.sec === 'VARC' ? `practice:${t.id}:${QUIZ.VARC}` : `sub:${t.id}.${i}:${QUIZ[t.sec]}`);
-export const practiceSpec = (t, i) => (t.sec === 'VARC' ? `practice:${t.id}:8` : `sub:${t.id}.${i}:${t.sec === 'QA' ? 12 : 10}`);
+// Topics with their own question bank, and all of VARC, are practised as a whole topic.
+const whole = (t) => t.sec === 'VARC' || t.bank;
+export const quickSpec = (t, i) => (whole(t) ? `practice:${t.id}:${QUIZ[t.sec]}` : `sub:${t.id}.${i}:${QUIZ[t.sec]}`);
+export const practiceSpec = (t, i) => (whole(t) ? `practice:${t.id}:${t.sec === 'VARC' ? 8 : 10}` : `sub:${t.id}.${i}:${t.sec === 'QA' ? 12 : 10}`);
 const start = (spec, text) => `<button type="button" class="link" data-act="start" data-spec="${spec}">${text}</button>`;
 const lesson = (t, i, text = 'the lesson') => `<a href="#/topic/${t.id}/${i}">${text}</a>`;
 
@@ -24,9 +26,10 @@ function topicTask(t, rest) {
   const [a, b] = rest.split('.'), sec = t.sec, i = +a, [r, n] = PASS[sec], again = `Fewer? Read ${lesson(t, i)} again and retry tomorrow.`;
   if (b === 'learn') return { button: 'Read lesson', aim: '', steps: ['Read the lesson. It is one short page.', 'Try the 2 examples yourself before you open the solutions.', `Answer the ${start(quickSpec(t, i), `${QUIZ[sec]} check questions`)}.`], done: `you get ${QUIZ[sec] - 1} of the ${QUIZ[sec]} check questions right.` };
   if (b === 'drill') return { button: 'Start questions', aim: right(9, 12), steps: ['Answer 12 questions. There is no time limit.', 'Stuck for 4 minutes? Skip it.', FIX], done: `you get 9 right. ${again}` };
+  if (sec === 'DILR' && b === 'a' && t.bank) return { button: 'Start questions', aim: right(8, 10), steps: ['Answer 10 short questions. There is no time limit.', 'Use pen and paper. Write each step.', FIX], done: `you get 8 right. ${again}` };
   if (sec === 'DILR' && b === 'a') return { button: 'Start puzzles', aim: right(8, 10), steps: ['Solve 2 puzzles with 5 questions each. There is no time limit.', 'Draw a table or picture first. Then answer.', FIX], done: `you get 8 right. ${again}` };
   if (sec === 'DILR') return { button: 'Start puzzles', aim: right(7, 10), steps: ['Solve 2 puzzles with 5 questions each.', 'Spend 12 minutes on each puzzle, then move on.', FIX], done: 'you get 7 right in 24 minutes.' };
-  if (sec === 'VARC' && b === 'a') return { button: 'Start questions', aim: right(6, 8), steps: ['Answer 8 questions. There is no time limit.', 'Pick the answer you can prove from the text.', FIX], done: `you get 6 right. ${again}` };
+  if (sec === 'VARC' && b === 'a') return { button: 'Start questions', aim: right(6, 8), steps: ['Answer 8 questions. There is no time limit.', t.bank ? 'Read all the options before you choose.' : 'Pick the answer you can prove from the text.', FIX], done: `you get 6 right. ${again}` };
   if (sec === 'VARC' && b === 'b') return { button: 'Open mistakes', aim: '', steps: ['Open the Mistakes page and answer what is due.', `Nothing there? Answer ${start(quickSpec(t, i), '4 new questions')} instead.`, 'Write one line: what will you do differently next time?'], done: 'no question is left due.' };
   if (a === 'test') return { button: 'Start test', aim: right(r, n), steps: [`Answer ${n} questions on the whole chapter. The clock is on.`, FIX], done: `you get ${r} right. Fewer? Read the <a href="#/topic/${t.id}">chapter</a> again and take the test once more.` };
   if (a === 'rev1') return { button: 'Start questions', aim: right(r, n), steps: [`Write down what you remember of this chapter. Check it against the <a href="#/topic/${t.id}">notes</a>.`, `Answer ${n} harder questions. The clock is on.`, FIX], done: `you get ${r} right.` };

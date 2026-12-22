@@ -5,6 +5,7 @@
 // small CPU allowance, while a leaked database still costs 600k rounds per password guess.
 
 import { askClaude, readAsk } from './ask.js';
+import { ensureSchema } from './schema.js';
 
 const DAY = 864e5;
 const SESSION_DAYS = 60;
@@ -232,6 +233,7 @@ export default {
       }
       const handler = routes[`${req.method} ${url.pathname}`];
       if (!handler) throw new HttpError(404, 'Not found.');
+      await ensureSchema(env.DB);
       return await handler({ req, env, db: env.DB, url, ip: req.headers.get('cf-connecting-ip') || 'local' });
     } catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
