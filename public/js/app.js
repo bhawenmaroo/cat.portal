@@ -1,12 +1,13 @@
 import * as store from './store.js';
 import * as V from './views.js';
+import { lobbyView, checkinView, readExam } from './exam.js';
 import * as player from './player.js';
 import { TASK, TOPIC } from './syllabus.js';
 import { clean } from './engine.js';
 import { ask, esc } from './ui.js';
 
 const app = document.getElementById('app');
-const NAV = [['today', 'Today'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review']];
+const NAV = [['today', 'Today'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['exam', 'Exams'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review']];
 const SYNC = { saved: 'Saved', saving: 'Saving…', offline: 'Saved on this device, will sync', loggedout: 'Log in again to sync', full: 'Device storage is full' };
 let cfg = null, filter = 'wrong', shownDay = V.today(), drawn = 0;
 
@@ -17,26 +18,30 @@ applyTheme();
 async function render(keep = false) {
   if (player.active()) return;
   const [page = '', arg] = location.hash.replace(/^#\/?/, '').split('/'), mine = ++drawn;
-  if (!store.user()) { const mode = ['signup', 'reset'].includes(page) ? page : 'login'; app.innerHTML = V.authView(mode, cfg); return; }
+  // Exams are open to everyone. Every other page needs an account.
+  const who = store.user(), open = page === 'exam' || (page === 'result' && who?.guest);
+  if ((!who || who.guest) && !open) { const mode = ['signup', 'reset'].includes(page) ? page : 'login'; app.innerHTML = V.authView(mode, cfg); document.title = 'CAT 2027 Portal'; return; }
   const y = scrollY, focus = document.activeElement?.dataset?.focus, now = page || 'today';
   let html;
   try {
-    html = await ({ today: () => V.todayView(), plan: () => V.planView(arg), syllabus: () => V.syllabusView(), topic: () => V.topicView(arg), tests: () => V.testsView(), result: () => V.resultView(arg, filter), mistakes: () => V.mistakesView(), review: () => V.reviewView(arg), settings: () => V.settingsView(theme()) }[now] || (() => '<div class="head"><h1>Page not found</h1><p><a href="#/today">Go to today</a></p></div>'))();
+    html = await ({ today: () => V.todayView(), plan: () => V.planView(arg), syllabus: () => V.syllabusView(), topic: () => V.topicView(arg), tests: () => V.testsView(), result: () => V.resultView(arg, filter), mistakes: () => V.mistakesView(), review: () => V.reviewView(arg), exam: () => (readExam(arg) ? checkinView(arg) : lobbyView()), settings: () => V.settingsView(theme()) }[now] || (() => '<div class="head"><h1>Page not found</h1><p><a href="#/today">Go to today</a></p></div>'))();
   } catch (e) { console.error(e); html = `<div class="head"><h1>This page could not be opened</h1><p>${esc(e.message)}</p></div>`; }
   if (mine !== drawn || player.active()) return;
   const cur = { topic: 'syllabus', result: 'tests' }[now] || now;
-  app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
+  if (!who || who.guest) app.innerHTML = `<header class="top"><div><a class="brand" href="#/exam"><i></i>CAT 2027 exams</a><span class="grow"></span><a href="#/login" class="small">Log in</a><a href="#/signup" class="small">Create an account</a></div></header><main class="page">${html}</main>`;
+  else app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
   if (keep) { scrollTo(0, y); if (focus) app.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else scrollTo(0, 0);
   document.title = `${app.querySelector('h1')?.textContent || 'CAT 2027'} · CAT 2027 Portal`;
 }
 store.onStatus((s) => { const el = document.getElementById('sync'); if (el) { el.textContent = SYNC[s]; el.className = 'sync ' + s; } });
 
 const afterTest = (id) => { filter = 'wrong'; const h = id ? `#/result/${id}` : '#/mistakes'; if (location.hash === h) render(); else location.hash = h; };
-async function startTest(spec, task, prebuilt) {
+async function startTest(spec, task, prebuilt, opts) {
+  // Full mocks go through the exam check-in page.
+  if (spec?.startsWith('mock:') && !opts) { location.hash = '#/exam/mock-' + spec.split(':')[1]; return; }
   const old = player.unfinished();
   if (old && !(await ask({ title: 'Replace the unfinished test?', body: `<p>${esc(old.test.title)} has not been finished. Starting a new test discards it.</p>`, yes: 'Start new test', danger: true }))) return;
-  if (spec?.startsWith('mock:') && !(await ask({ title: `Start full mock ${spec.split(':')[1]}?`, body: '<p>VARC, DILR and Quant run for 40 minutes each, one after another. Set aside two hours: the clock does not pause.</p>', yes: 'Start mock' }))) return;
-  player.start(spec, task, afterTest, prebuilt);
+  player.start(spec, task, afterTest, prebuilt, opts);
 }
 
 const acts = {
@@ -60,6 +65,7 @@ const acts = {
     if (!items.length) { await ask({ title: 'Could not load your mistakes', body: '<p>Check your connection and try again.</p>', yes: 'Close', no: '' }); return render(true); }
     startTest(null, null, { id: Date.now().toString(36), spec: 'mistakes', kind: 'mistakes', title: 'Mistake review', sections: [{ sec: items[0].sec, minutes: 0, items }] });
   },
+  forget: async () => { if (await ask({ title: 'Remove your results from this device?', body: '<p>Your scores and answers as a guest will be deleted. This cannot be undone.</p>', yes: 'Remove', danger: true })) { store.forgetGuest(); location.hash = '#/exam'; render(); } },
   theme: (b) => { if (b.dataset.v) localStorage.setItem('cat:theme', b.dataset.v); else localStorage.removeItem('cat:theme'); applyTheme(); render(true); },
   logout: async () => { try { await store.logout(); } catch (e) { document.getElementById('logout-err').textContent = e.message; } },
   export: async (b) => {
@@ -78,6 +84,12 @@ document.addEventListener('toggle', (e) => { if (e.target.dataset?.topic) V.keep
 const showCode = (code) => ask({ title: 'Save your recovery code', body: `<p>This is the only way back in if you forget your password. It is shown once.</p><p class="code-box">${code}</p>`, yes: 'I have saved it', no: '' });
 const home = async () => { history.replaceState(null, '', '#/today'); await render(); };
 const forms = {
+  checkin: async (f, el) => {
+    const { spec, task } = el.dataset;
+    if (!store.user()) store.guest(f.name.trim().slice(0, 40) || 'Guest');
+    if (f.full) document.documentElement.requestFullscreen?.().catch(() => {});
+    await startTest(spec, task, null, { strict: !!f.strict, name: f.name.trim().slice(0, 40) });
+  },
   login: async (f) => { await store.login(f); await home(); },
   signup: async (f) => { const c = await store.signup(f); await home(); await showCode(c); },
   reset: async (f) => { const c = await store.reset(f); await home(); await showCode(c); },
@@ -113,7 +125,7 @@ addEventListener('hashchange', async () => {
   render();
 });
 // When the date changes while the page is open, bring in the new day's list.
-const newDay = () => { if (store.user() && !player.active() && V.today() !== shownDay && document.visibilityState === 'visible' && !document.getElementById('dialog').open) { shownDay = V.today(); render(); } };
+const newDay = () => { if (store.user() && !store.user().guest && !player.active() && V.today() !== shownDay && document.visibilityState === 'visible' && !document.getElementById('dialog').open) { shownDay = V.today(); render(); } };
 setInterval(newDay, 60000); document.addEventListener('visibilitychange', newDay);
 
 const [ok, c] = await Promise.all([store.resume(), store.config().catch(() => null)]);

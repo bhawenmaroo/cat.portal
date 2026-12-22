@@ -125,4 +125,9 @@ blockquote { margin: 12px 0; padding: 0; } .clues, .sentences { padding-left: 1.
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print { .top, .btn { display: none; } }
-@media (max-width: 480px) { .nav { justify-content: space-between; gap: 0; } .nav a { padding: 8px 6px; font-size: .86rem; } }
+@media (max-width: 480px) { .nav { justify-content: space-between; gap: 0; } .nav a { padding: 8px 4px; font-size: .8rem; } }
+
+/* exam hall */
+.papers td, .papers th { white-space: nowrap; } .papers td:nth-child(5) { white-space: normal; min-width: 170px; } .rules { margin: 0; padding-left: 1.3em; } .rules li { margin-bottom: 8px; } .rules li::marker { color: var(--omr); font-weight: 650; }
+.sources { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); } a.mock-card { color: var(--ink); text-decoration: none; } a.mock-card span { display: block; margin-top: 3px; }
+.t-who { display: block; font-weight: 400; font-size: .8rem; color: var(--muted); } .t-secs button { border: 0; background: none; padding: 0; color: inherit; font-weight: inherit; } .choice input { margin-top: 2px; }
