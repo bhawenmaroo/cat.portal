@@ -11,7 +11,11 @@ if (!signupCode) {
 
 const tempDir = await mkdtemp(join(tmpdir(), 'cat-portal-'));
 const envFile = join(tempDir, '.env');
-await writeFile(envFile, `SIGNUP_CODE=${JSON.stringify(signupCode)}\n`, { mode: 0o600 });
+const vars = [`SIGNUP_CODE=${JSON.stringify(signupCode)}`];
+if (process.env.REPLIT_DEV_DOMAIN) {
+  vars.push(`REPLIT_ALLOWED_ORIGIN=${JSON.stringify(`https://${process.env.REPLIT_DEV_DOMAIN}:5000`)}`);
+}
+await writeFile(envFile, `${vars.join('\n')}\n`, { mode: 0o600 });
 
 const wrangler = spawn(
   'npx',

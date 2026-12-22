@@ -182,7 +182,11 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       const origin = req.headers.get('origin');
-      if (req.method !== 'GET' && origin && new URL(origin).host !== url.host) throw new HttpError(403, 'Request blocked.');
+      if (req.method !== 'GET' && origin) {
+        const requestOrigin = new URL(origin).origin;
+        const allowedOrigins = [url.origin, env.REPLIT_ALLOWED_ORIGIN].filter(Boolean);
+        if (!allowedOrigins.includes(requestOrigin)) throw new HttpError(403, 'Request blocked.');
+      }
       const handler = routes[`${req.method} ${url.pathname}`];
       if (!handler) throw new HttpError(404, 'Not found.');
       return await handler({ req, env, db: env.DB, url, ip: req.headers.get('cf-connecting-ip') || 'local' });
