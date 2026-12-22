@@ -1,0 +1,120 @@
+import * as store from './store.js';
+import * as V from './views.js';
+import * as player from './player.js';
+import { TASK, TOPIC } from './syllabus.js';
+import { clean } from './engine.js';
+import { ask, esc } from './ui.js';
+
+const app = document.getElementById('app');
+const NAV = [['today', 'Today'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review']];
+const SYNC = { saved: 'Saved', saving: 'Saving…', offline: 'Saved on this device, will sync', loggedout: 'Log in again to sync', full: 'Device storage is full' };
+let cfg = null, filter = 'wrong', shownDay = V.today(), drawn = 0;
+
+const theme = () => localStorage.getItem('cat:theme') || '';
+const applyTheme = () => { if (theme()) document.documentElement.dataset.theme = theme(); else delete document.documentElement.dataset.theme; };
+applyTheme();
+
+async function render(keep = false) {
+  if (player.active()) return;
+  const [page = '', arg] = location.hash.replace(/^#\/?/, '').split('/'), mine = ++drawn;
+  if (!store.user()) { const mode = ['signup', 'reset'].includes(page) ? page : 'login'; app.innerHTML = V.authView(mode, cfg); return; }
+  const y = scrollY, focus = document.activeElement?.dataset?.focus, now = page || 'today';
+  let html;
+  try {
+    html = await ({ today: () => V.todayView(), plan: () => V.planView(arg), syllabus: () => V.syllabusView(), topic: () => V.topicView(arg), tests: () => V.testsView(), result: () => V.resultView(arg, filter), mistakes: () => V.mistakesView(), review: () => V.reviewView(arg), settings: () => V.settingsView(theme()) }[now] || (() => '<div class="head"><h1>Page not found</h1><p><a href="#/today">Go to today</a></p></div>'))();
+  } catch (e) { console.error(e); html = `<div class="head"><h1>This page could not be opened</h1><p>${esc(e.message)}</p></div>`; }
+  if (mine !== drawn || player.active()) return;
+  const cur = { topic: 'syllabus', result: 'tests' }[now] || now;
+  app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
+  if (keep) { scrollTo(0, y); if (focus) app.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else scrollTo(0, 0);
+  document.title = `${app.querySelector('h1')?.textContent || 'CAT 2027'} · CAT 2027 Portal`;
+}
+store.onStatus((s) => { const el = document.getElementById('sync'); if (el) { el.textContent = SYNC[s]; el.className = 'sync ' + s; } });
+
+const afterTest = (id) => { filter = 'wrong'; const h = id ? `#/result/${id}` : '#/mistakes'; if (location.hash === h) render(); else location.hash = h; };
+async function startTest(spec, task, prebuilt) {
+  const old = player.unfinished();
+  if (old && !(await ask({ title: 'Replace the unfinished test?', body: `<p>${esc(old.test.title)} has not been finished. Starting a new test discards it.</p>`, yes: 'Start new test', danger: true }))) return;
+  if (spec?.startsWith('mock:') && !(await ask({ title: `Start full mock ${spec.split(':')[1]}?`, body: '<p>VARC, DILR and Quant run for 40 minutes each, one after another. Set aside two hours: the clock does not pause.</p>', yes: 'Start mock' }))) return;
+  player.start(spec, task, afterTest, prebuilt);
+}
+
+const acts = {
+  toggle: (b) => { const id = b.dataset.id; store.set('task:' + id, V.isDone(id) ? null : V.today()); render(true); },
+  start: (b) => startTest(b.dataset.spec, b.dataset.task),
+  resume: () => player.resumeRun(afterTest),
+  discard: async () => { if (await ask({ title: 'Discard this test?', body: '<p>Your answers in it will be lost.</p>', yes: 'Discard', danger: true })) { player.discard(); render(true); } },
+  more: () => { V.addMore(); render(true); },
+  early: async () => { if (await ask({ title: 'Start the plan today?', body: '<p>Day 1 becomes today and the work is spread over more days. You can change this in Settings.</p>', yes: 'Start today' })) { store.set('settings', { ...V.settings(), start: V.today() }); V.replanToday(); render(); } },
+  month: (b) => { V.setMonth(b.dataset.m); render(true); },
+  day: (b) => { V.setMonth(b.dataset.d.slice(0, 7)); history.replaceState(null, '', '#/plan/' + b.dataset.d); render(true); },
+  filter: (b) => { filter = b.dataset.f; render(true); },
+  why: async (b) => {
+    const { id, q, w } = b.dataset, d = await store.detail(id), a = store.get('attempt:' + id), prev = d.why?.[q], next = prev === w ? null : w, why = { ...(d.why || {}) }, n = { ...(a.why || {}) };
+    if (prev) n[prev] = (n[prev] || 1) - 1; if (next) { n[next] = (n[next] || 0) + 1; why[q] = next; } else delete why[q];
+    store.set('detail:' + id, { ...d, why }); store.set('attempt:' + id, { ...a, why: n }); render(true);
+  },
+  mistakes: async (b) => {
+    b.disabled = true; const due = V.dueMistakes().sort((x, y) => (x[1].due < y[1].due ? -1 : 1)).slice(0, 20), items = [];
+    for (const [key] of due) { const [id, i, j] = key.split('.'); try { items.push({ ...(await store.detail(id)).sections[i].items[j], err: key }); } catch (e) { if (e.offline) break; store.set('err:' + key, null); } }
+    if (!items.length) { await ask({ title: 'Could not load your mistakes', body: '<p>Check your connection and try again.</p>', yes: 'Close', no: '' }); return render(true); }
+    startTest(null, null, { id: Date.now().toString(36), spec: 'mistakes', kind: 'mistakes', title: 'Mistake review', sections: [{ sec: items[0].sec, minutes: 0, items }] });
+  },
+  theme: (b) => { if (b.dataset.v) localStorage.setItem('cat:theme', b.dataset.v); else localStorage.removeItem('cat:theme'); applyTheme(); render(true); },
+  logout: async () => { try { await store.logout(); } catch (e) { document.getElementById('logout-err').textContent = e.message; } },
+  export: async (b) => {
+    b.disabled = true; const out = { user: store.user().username, exported: new Date().toISOString(), items: Object.fromEntries(store.list('')), tests: {} };
+    for (const [id, a] of store.list('attempt:')) if (!['external', 'mistakes'].includes(a.kind)) try { out.tests[id] = await store.detail(id); } catch {}
+    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' })); link.download = 'cat-portal-progress.json'; link.click(); URL.revokeObjectURL(link.href); b.disabled = false;
+  },
+};
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#dialog')) return;
+  if (player.active()) return player.handle(e);
+  const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act]?.(b);
+});
+document.addEventListener('toggle', (e) => { if (e.target.dataset?.topic) V.keepOpen(e.target.dataset.topic, e.target.open); }, true);
+
+const showCode = (code) => ask({ title: 'Save your recovery code', body: `<p>This is the only way back in if you forget your password. It is shown once.</p><p class="code-box">${code}</p>`, yes: 'I have saved it', no: '' });
+const home = async () => { history.replaceState(null, '', '#/today'); await render(); };
+const forms = {
+  login: async (f) => { await store.login(f); await home(); },
+  signup: async (f) => { const c = await store.signup(f); await home(); await showCode(c); },
+  reset: async (f) => { const c = await store.reset(f); await home(); await showCode(c); },
+  password: async (f) => { const c = await store.changePassword(f.old, f.password); await render(true); await showCode(c); },
+  chapter: (f) => startTest(`${f.kind}:${f.topic}:${f.n}`),
+  external: (f) => { const secs = ['VARC', 'DILR', 'QA'].map((s) => ({ sec: s, score: +f[s] })), score = secs.reduce((a, s) => a + s.score, 0); store.set('attempt:x' + Date.now().toString(36), { kind: 'external', title: f.name.trim(), date: f.date, ts: Date.now(), secs, score, pct: f.pct === '' ? null : +f.pct }); render(true); },
+  own: (f) => {
+    const o = f.o.split('\n').map((x) => x.trim()).filter(Boolean), text = (s) => esc(s.trim()).replace(/\n/g, '<br>'); let q = { sec: TOPIC[f.topic].sec, topic: f.topic, lvl: 2, q: text(f.q), sol: text(f.sol || 'No explanation was added.'), src: 'Added by you' };
+    if (o.length) { const k = 'ABCD'.indexOf(f.a.trim().toUpperCase()); if (o.length !== 4) throw new Error('Give exactly four options, one per line.'); if (k < 0 || f.a.trim().length !== 1) throw new Error('For a question with options, the answer must be A, B, C or D.'); q = { ...q, type: 'mc', o: o.map(esc), a: k }; }
+    else { if (clean(f.a) === '' || isNaN(clean(f.a))) throw new Error('A typed answer must be a number.'); q = { ...q, type: 'tita', a: clean(f.a) }; }
+    store.set('own:' + Date.now().toString(36), q); render(true);
+  },
+  review: (f, el) => { store.set('review:' + el.dataset.week, f.text.trim() || null); render(true); },
+  settings: (f) => {
+    if (f.start >= f.end) throw new Error('The finish date must be after the start date.');
+    if ((Date.parse(f.end) - Date.parse(f.start)) / 864e5 > 730) throw new Error('Choose dates within two years of each other.');
+    const load = [0, 1, 2, 3, 4, 5, 6].map((i) => +f['load' + i]); if (!load.some(Boolean)) throw new Error('Leave at least one study day in the week.');
+    store.set('settings', { start: f.start, end: f.end, exam: f.exam, target: +f.target, carry: f.carry, load }); V.setMonth(null); V.replanToday(); location.hash = '#/today';
+  },
+};
+document.addEventListener('submit', async (e) => {
+  const el = e.target.closest('[data-form]'); if (!el) return;
+  e.preventDefault();
+  const btn = el.querySelector('button:not([type=button])'), err = el.querySelector('.err'), label = btn.textContent;
+  if (err) err.textContent = '';
+  btn.disabled = true; if (['login', 'signup', 'reset', 'password'].includes(el.dataset.form)) btn.textContent = 'Checking…';
+  try { await forms[el.dataset.form](Object.fromEntries(new FormData(el)), el); } catch (x) { if (err) err.textContent = x.message; else console.error(x); }
+  btn.disabled = false; btn.textContent = label;
+});
+
+addEventListener('hashchange', async () => {
+  if (player.active()) { const to = location.hash; if (!(await player.quit())) return; if (location.hash !== to) return; }
+  render();
+});
+// When the date changes while the page is open, bring in the new day's list.
+const newDay = () => { if (store.user() && !player.active() && V.today() !== shownDay && document.visibilityState === 'visible' && !document.getElementById('dialog').open) { shownDay = V.today(); render(); } };
+setInterval(newDay, 60000); document.addEventListener('visibilitychange', newDay);
+
+const [ok, c] = await Promise.all([store.resume(), store.config().catch(() => null)]);
+cfg = c; render();
