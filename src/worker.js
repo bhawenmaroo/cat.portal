@@ -4,6 +4,8 @@
 // which is salted and hashed again here. That keeps the slow work off the Worker, whose free plan has a
 // small CPU allowance, while a leaked database still costs 600k rounds per password guess.
 
+import { askClaude, readAsk } from './ask.js';
+
 const DAY = 864e5;
 const SESSION_DAYS = 60;
 const MAX_BODY = 1_500_000;
@@ -45,7 +47,7 @@ function credentials(b) {
   if (!/^[0-9a-f]{64}$/.test(b.key || '')) throw new HttpError(400, 'Password data is missing. Reload the page and try again.');
   return { username, key: b.key };
 }
-async function throttle(db, key, limit, minutes) {
+async function throttle(db, key, limit, minutes, message = `Too many attempts. Wait ${minutes} minutes and try again.`) {
   const now = Date.now();
   const row = await db.prepare(
     `INSERT INTO throttle (key, count, reset_at) VALUES (?1, 1, ?2)
@@ -53,7 +55,7 @@ async function throttle(db, key, limit, minutes) {
        count = CASE WHEN reset_at < ?3 THEN 1 ELSE count + 1 END,
        reset_at = CASE WHEN reset_at < ?3 THEN ?2 ELSE reset_at END
      RETURNING count`).bind(key, now + minutes * 6e4, now).first();
-  if (row.count > limit) throw new HttpError(429, `Too many attempts. Wait ${minutes} minutes and try again.`);
+  if (row.count > limit) throw new HttpError(429, message);
 }
 async function openSession(db, userId, url) {
   const token = random(32);
@@ -74,11 +76,12 @@ async function currentUser(req, db) {
   if (!user) throw new HttpError(401, 'Your session has ended. Please log in again.');
   return user;
 }
+const limitOf = (v, normal) => (/^\d+$/.test(v || '') ? +v : normal);
 const publicUser = (u) => ({ id: u.id, username: u.username, name: u.display_name });
 const recoveryCode = () => random(10).match(/.{5}/g).join('-');
 
 const routes = {
-  'GET /api/config': async ({ env, url }) => json({ needsInvite: !!env.SIGNUP_CODE, signupOpen: !!env.SIGNUP_CODE || isLocal(url) }),
+  'GET /api/config': async ({ env, url }) => json({ needsInvite: !!env.SIGNUP_CODE, signupOpen: !!env.SIGNUP_CODE || isLocal(url), ask: !!env.ANTHROPIC_API_KEY }),
 
   'POST /api/signup': async ({ req, env, db, url, ip }) => {
     const b = await body(req);
@@ -134,6 +137,18 @@ const routes = {
   },
 
   'GET /api/me': async ({ req, db }) => json({ user: publicUser(await currentUser(req, db)) }),
+
+  // Every answer costs the owner money, so it takes an account and there are two daily limits.
+  'POST /api/ask': async ({ req, env, db }) => {
+    const u = await currentUser(req, db);
+    if (!env.ANTHROPIC_API_KEY) throw new HttpError(503, 'Ask Claude is not switched on yet.');
+    const messages = readAsk(await body(req));
+    if (typeof messages === 'string') throw new HttpError(400, messages);
+    const mine = limitOf(env.ASK_PER_DAY, 30), all = limitOf(env.ASK_TOTAL_PER_DAY, 200);
+    await throttle(db, `ask:${u.id}`, mine, 1440, `You have asked ${mine} questions in the past day, which is the limit. Try again tomorrow.`);
+    await throttle(db, 'ask:all', all, 1440, 'Everyone’s questions for today have been used up. Try again tomorrow.');
+    return askClaude(env, messages);
+  },
 
   // Everything except the bulky per-question test records, which load one at a time.
   'GET /api/items': async ({ req, db, url }) => {

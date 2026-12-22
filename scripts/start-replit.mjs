@@ -15,6 +15,10 @@ const vars = [`SIGNUP_CODE=${JSON.stringify(signupCode)}`];
 if (process.env.REPLIT_DEV_DOMAIN) {
   vars.push(`REPLIT_ALLOWED_ORIGIN=${JSON.stringify(`https://${process.env.REPLIT_DEV_DOMAIN}:5000`)}`);
 }
+// Optional: switches on Ask Claude. Add these under Replit Secrets.
+for (const name of ['ANTHROPIC_API_KEY', 'ASK_MODEL', 'ASK_PER_DAY', 'ASK_TOTAL_PER_DAY']) {
+  if (process.env[name]) vars.push(`${name}=${JSON.stringify(process.env[name])}`);
+}
 await writeFile(envFile, `${vars.join('\n')}\n`, { mode: 0o600 });
 
 const wrangler = spawn(

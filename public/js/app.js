@@ -5,6 +5,7 @@ import * as player from './player.js';
 import { TASK, TOPIC } from './syllabus.js';
 import { clean } from './engine.js';
 import { ask, esc } from './ui.js';
+import { setTutor } from './tutor.js';
 
 const app = document.getElementById('app');
 const NAV = [['today', 'Today'], ['plan', 'Plan'], ['syllabus', 'Syllabus'], ['exam', 'Exams'], ['tests', 'Tests'], ['mistakes', 'Mistakes'], ['review', 'Review']];
@@ -29,7 +30,7 @@ async function render(keep = false) {
   if (mine !== drawn || player.active()) return;
   const cur = { topic: 'syllabus', result: 'tests' }[now] || now;
   if (!who || who.guest) app.innerHTML = `<header class="top"><div><a class="brand" href="#/exam"><i></i>CAT 2027 exams</a><span class="grow"></span><a href="#/login" class="small">Log in</a><a href="#/signup" class="small">Create an account</a></div></header><main class="page">${html}</main>`;
-  else app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
+  else app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><button type="button" class="link small" data-ask="general">Ask Claude</button><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
   if (keep) { scrollTo(0, y); if (focus) app.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else scrollTo(0, 0);
   document.title = `${app.querySelector('h1')?.textContent || 'CAT 2027'} · CAT 2027 Portal`;
 }
@@ -129,4 +130,4 @@ const newDay = () => { if (store.user() && !store.user().guest && !player.active
 setInterval(newDay, 60000); document.addEventListener('visibilitychange', newDay);
 
 const [ok, c] = await Promise.all([store.resume(), store.config().catch(() => null)]);
-cfg = c; render();
+cfg = c; setTutor(cfg); render();

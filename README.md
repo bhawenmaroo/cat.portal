@@ -19,6 +19,39 @@ On Windows, keep the project in a short path such as `C:\code\cat.portal`. The l
 
 Anyone can open `/#/exam`, pick a paper and sit it. Send that link to friends. Guest results stay on their own device, and move into their account if they create one. This works on the live site even while sign-up is closed.
 
+| Exam | Papers | Size |
+|---|---|---|
+| Full mocks | 200 | 68 questions, 2 hours |
+| Mini mocks | 50 | 33 questions, 1 hour |
+| Quant and DILR sectionals | 100 each | 22 questions, 40 minutes |
+| VARC sectionals | 20 | 24 questions, 40 minutes |
+| Quant, DI and LR tests | 40 for each of 7 areas | 15 to 20 questions, 30 to 40 minutes |
+| Reading and verbal tests | 10 each | 16 questions, 25 to 35 minutes |
+| Year formats, 2007 to 2026 | 20 | As in that year |
+| Daily exam | 1 a day, the same for everyone | 12 questions, 25 minutes |
+
+A numbered paper has the same questions for everyone. Quant and DILR have new numbers and arrangements in every paper, built from a fixed set of patterns. Reading passages and verbal questions are limited: mocks 1 to 6 share none, and later papers repeat them.
+
+## Ask Claude
+
+People with an account can ask Claude about any question they have finished, a topic, or their preparation. It never appears during a timed exam. It is off until you add an API key.
+
+1. Create a key in the [Claude Console](https://platform.claude.com). Set a low monthly spend limit there first.
+2. On your computer, make a file called `.dev.vars` beside `package.json` with one line, `ANTHROPIC_API_KEY=your-key`, then restart `npm run dev`. Git ignores this file.
+3. For the live site, run `npx wrangler secret put ANTHROPIC_API_KEY` and paste the key when it asks.
+
+Never put the key in the code, in `wrangler.jsonc` or in a chat. It stays on the server and is never sent to a browser.
+
+These optional settings go in the same places:
+
+| Name | Default | What it does |
+|---|---|---|
+| `ASK_PER_DAY` | 30 | Questions one person can ask in a day |
+| `ASK_TOTAL_PER_DAY` | 200 | Questions everyone together can ask in a day |
+| `ASK_MODEL` | `claude-opus-5-6` | The model. `claude-sonnet-5-6` costs half as much, `claude-haiku-5-5` far less |
+
+The question, its solution and the conversation are sent to Anthropic. Names and usernames are not. Conversations are not saved in the portal. The default model requires Anthropic to keep requests for 30 days.
+
 ## Put it on Cloudflare
 
 Do this once:
@@ -41,6 +74,8 @@ After that, `npm run deploy` publishes each change.
 | `public/js/data/` | Questions, passages and notes |
 | `public/js/exam.js` | The exam hall: choosing a paper and checking in |
 | `public/js/data/papers.js` | The format of each CAT from 2007 to 2026, and links to the actual papers |
+| `public/js/tutor.js` | The Ask Claude panel |
+| `src/ask.js` | Sends questions to Claude; holds the instructions it follows |
 | `src/worker.js` | Accounts and saved progress |
 | `migrations/` | Database tables |
 | `tests/` | `npm test` |

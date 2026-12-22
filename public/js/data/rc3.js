@@ -1,4 +1,4 @@
-// Original reading passages used only by the year-format papers. Same format as rc1.js.
+// Original reading passages used by the year-format papers, practice and later mocks. Same format as rc1.js.
 export const RC3 = [
 { id: 'lighthouse', title: 'Who pays for the lighthouse?', genre: 'Economics', text: `For a long time the lighthouse was the economist’s favourite building. A ship that sees the light benefits from it whether or not its owner has paid, and one ship’s seeing it leaves no less light for the next. No merchant, the argument ran, could make a living by selling something that cannot be withheld. Lighthouses must therefore be provided by the state, and wherever a thing resembles a lighthouse, so must that thing.
 
