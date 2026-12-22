@@ -79,6 +79,16 @@ const acts = {
     try { await store.removeUser(id); } catch (e) { await ask({ title: 'Could not delete the account', body: `<p>${esc(e.message)}</p>`, yes: 'Close', no: '' }); }
     render(true);
   },
+  'admin-reset': async (b) => {
+    const { id, name, user } = b.dataset;
+    if (!(await ask({ title: 'Reset this password?', body: `<p><b>${esc(name)}</b> (${esc(user)}) will be signed out, and their old password and recovery code will stop working.</p>`, yes: 'Reset password', danger: true }))) return;
+    b.disabled = true;
+    try {
+      const password = await store.resetUser(id, user);
+      await ask({ title: 'Temporary password', body: `<p>Send this to <b>${esc(name)}</b>. It is shown once. Ask them to change it in Settings, which also gives them a new recovery code.</p><p class="code-box">${password}</p>`, yes: 'I have copied it', no: '' });
+    } catch (e) { await ask({ title: 'Could not reset the password', body: `<p>${esc(e.message)}</p>`, yes: 'Close', no: '' }); }
+    b.disabled = false;
+  },
   month: (b) => { V.setMonth(b.dataset.m); render(true); },
   day: (b) => { V.setMonth(b.dataset.d.slice(0, 7)); history.replaceState(null, '', '#/plan/' + b.dataset.d); render(true); },
   filter: (b) => { filter = b.dataset.f; render(true); },

@@ -26,6 +26,11 @@ async function derive(username, password) {
 export const config = () => api('GET', 'config');
 export const overview = () => api('GET', 'admin');
 export const removeUser = (id) => api('POST', 'admin/delete', { id });
+export async function resetUser(id, username) {
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789', password = [...crypto.getRandomValues(new Uint8Array(12))].map((n) => letters[n % letters.length]).join('');
+  await api('POST', 'admin/reset', { id, key: await derive(username, password) });
+  return password;
+}
 export const board = async (spec) => (await api('GET', 'board?spec=' + encodeURIComponent(spec))).rows;
 export async function signup({ username, password, name, invite }) { const r = await api('POST', 'signup', { username, name, invite, key: await derive(username, password) }), before = guestRecords(); await open(r.user); for (const [k, v] of before) set(k, v); forgetGuest(); return r.recovery; }
 // `bring` moves a guest's results in, for someone who logs in from one of their own results.

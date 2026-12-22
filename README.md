@@ -73,7 +73,7 @@ The question, its solution and the conversation are sent to Anthropic. Names and
 
 ## The owner's page
 
-Create your own account, then set `ADMIN_USERNAME` to its username (on Cloudflare: the Worker's Settings, Variables and Secrets, type Secret). That account gets an **Admin** link showing every account, when it last saved, tasks ticked and recent test scores. It does not show essays, notes or answers, and passwords cannot be seen by anyone. The owner can delete other accounts from that page.
+Create your own account, then set `ADMIN_USERNAME` to its username (on Cloudflare: the Worker's Settings, Variables and Secrets, type Secret). That account gets an **Admin** link showing every account, when it last saved, tasks ticked and recent test scores. It does not show essays, notes or answers, and passwords cannot be seen by anyone. The owner can delete other accounts from that page, or give one a temporary password.
 
 ## Put it on Cloudflare
 

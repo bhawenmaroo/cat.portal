@@ -9,7 +9,7 @@ const pct = (n) => Math.min(100, Math.round((100 * n) / ALL.length));
 
 const row = (u) => `<tr><th>${esc(u.name)}<br><small class="muted">${esc(u.username)}</small></th><td>${day(u.joined)}</td><td>${when(u.saved)}</td><td>${u.tasks} (${pct(u.tasks)}%)</td>
   <td>${u.tests ? `<details><summary>${plural(u.tests, 'test')}</summary>${u.recent.map((t) => `<p class="small">${esc(t.title)}: <b>${+t.score.toFixed(1)}</b>${t.ts ? `, ${day(t.ts)}` : ''}</p>`).join('')}</details>` : 'None'}</td>
-  <td>${u.owner ? 'You' : `<button type="button" class="btn ghost" data-act="admin-del" data-id="${esc(u.id)}" data-name="${esc(u.name)}" data-user="${esc(u.username)}">Delete</button>`}</td></tr>`;
+  <td>${u.owner ? 'You' : `<button type="button" class="btn ghost" data-act="admin-reset" data-id="${esc(u.id)}" data-name="${esc(u.name)}" data-user="${esc(u.username)}">Reset password</button> <button type="button" class="btn ghost" data-act="admin-del" data-id="${esc(u.id)}" data-name="${esc(u.name)}" data-user="${esc(u.username)}">Delete</button>`}</td></tr>`;
 
 export async function adminView() {
   if (!store.user().admin) return '<div class="head"><h1>Only the owner can see this page</h1><p><a href="#/today">Go to today</a></p></div>';

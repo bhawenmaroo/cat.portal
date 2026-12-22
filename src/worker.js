@@ -166,6 +166,19 @@ const routes = {
     return json({ ok: true });
   },
 
+  // For someone who has lost both password and recovery code. The owner's browser makes a temporary password
+  // and sends only its derived key. It signs that person out everywhere and replaces their recovery code.
+  'POST /api/admin/reset': async ({ req, env, db }) => {
+    if (!isAdmin(env, await currentUser(req, db))) throw new HttpError(403, 'Only the owner can do this.');
+    const b = await body(req);
+    if (!/^[0-9a-f]{64}$/.test(b.key || '')) throw new HttpError(400, 'Password data is missing. Reload the page and try again.');
+    const u = await db.prepare('SELECT * FROM users WHERE id = ?').bind(String(b.id || '')).first();
+    if (!u) throw new HttpError(404, 'That account no longer exists. Reload the page.');
+    if (isAdmin(env, u)) throw new HttpError(403, 'Change your own password in Settings.');
+    await setPassword(db, u.id, b.key);
+    return json({ ok: true });
+  },
+
   // Every answer costs the owner money, so it takes an account and there are two daily limits.
   'POST /api/ask': async ({ req, env, db }) => {
     const u = await currentUser(req, db);
