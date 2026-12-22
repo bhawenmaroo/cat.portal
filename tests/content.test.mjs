@@ -4,6 +4,8 @@ import { TOPICS } from '../public/js/syllabus.js';
 import { NOTES } from '../public/js/data/notes.js';
 import { RC, buildTest, topicQuestions, score, isRight, percentile, FRESH_MOCKS } from '../public/js/engine.js';
 import { JUMBLES, ODD, SUMMARIES, PLACES } from '../public/js/data/va.js';
+import { RC3 } from '../public/js/data/rc3.js';
+import { PAPERS } from '../public/js/data/papers.js';
 
 const check = (q, where) => {
   assert.ok(q.q && q.sol && q.topic && q.sec, where);
@@ -44,3 +46,30 @@ test('marking: +3, −1 for options only, 0 for skipped', () => {
   assert.equal(isRight({ type: 'tita', a: '110000' }, '1,10,000'), true); assert.equal(isRight({ type: 'tita', a: '1234' }, ''), null); assert.equal(isRight({ type: 'mc', a: 0 }, 0), true);
 });
 test('percentile curve only goes up', () => { for (const s of ['ALL', 'VARC', 'DILR', 'QA']) for (let m = -20, p = -1; m < 210; m++) { const x = percentile(m, s); assert.ok(x >= p && x < 100); p = x; } });
+
+test('every year from 2007 to 2026 has a full paper in its own format', () => {
+  assert.deepEqual(PAPERS.map((p) => p.year), Array.from({ length: 20 }, (_, i) => 2007 + i));
+  const passages = [];
+  for (const p of PAPERS) {
+    const T = buildTest(`paper:${p.year}`), want = p.sections.map((s) => s.parts.reduce((a, x) => a + x[1], 0));
+    assert.deepEqual(T.sections.map((s) => s.items.length), want, String(p.year));
+    assert.equal(p.sections[0].minutes ? p.sections.reduce((a, s) => a + s.minutes, 0) : T.minutes, p.minutes, String(p.year));
+    const items = T.sections.flatMap((s) => s.items); items.forEach((q) => check(q, p.year + ' '));
+    assert.equal(new Set(items.map((q) => (q.gid || '') + q.q)).size, items.length, 'repeat in ' + p.year);
+    if (p.year < 2015) assert.ok(items.every((q) => q.type === 'mc'), 'typed answer in ' + p.year);
+    else assert.ok(items.some((q) => q.type === 'tita'));
+    assert.deepEqual(buildTest(`paper:${p.year}`).sections, T.sections);
+    passages.push(new Set(items.filter((q) => q.prose).map((q) => q.gid)));
+  }
+  for (let i = 1; i < passages.length; i++) for (const g of passages[i]) assert.ok(!passages[i - 1].has(g), 'neighbours share ' + g);
+});
+test('new passages are complete and older marking is applied', () => {
+  assert.equal(RC3.length, 8); let longest = 0;
+  for (const p of RC3) { assert.equal(p.qs.length, 4); for (const q of p.qs) { assert.equal(new Set(q[2]).size, 4); if (q[2][0].length > Math.max(...q[2].slice(1).map((x) => x.length))) longest++; } }
+  assert.ok(longest <= 16, 'right option is longest too often: ' + longest);
+  const T = buildTest('paper:2007'), all = (f) => T.sections.map((s) => Object.fromEntries(s.items.map((q, i) => [i, f(q)])));
+  assert.equal(score(T, all((q) => q.a)).score, 300); assert.equal(score(T, all((q) => (q.a + 1) % 4)).score, -75);
+});
+test('mocks hold typed answers to the number CAT uses', () => {
+  for (let n = 1; n <= 12; n++) { const [, d, q] = buildTest(`mock:${n}`).sections.map((s) => s.items.filter((x) => x.type === 'tita').length); assert.ok(d <= 11 && q <= 8); }
+});

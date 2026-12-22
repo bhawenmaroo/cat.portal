@@ -24,7 +24,7 @@ async function derive(username, password) {
   return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 export const config = () => api('GET', 'config');
-export async function signup({ username, password, name, invite }) { const r = await api('POST', 'signup', { username, name, invite, key: await derive(username, password) }); await open(r.user); return r.recovery; }
+export async function signup({ username, password, name, invite }) { const r = await api('POST', 'signup', { username, name, invite, key: await derive(username, password) }), before = guestRecords(); await open(r.user); for (const [k, v] of before) set(k, v); forgetGuest(); return r.recovery; }
 export async function login({ username, password }) { const r = await api('POST', 'login', { username, key: await derive(username, password) }); await open(r.user); }
 export async function reset({ username, password, recovery }) { const r = await api('POST', 'reset', { username, recovery, key: await derive(username, password) }); await open(r.user); return r.recovery; }
 export async function changePassword(oldPassword, password) { const u = state.user.username; return (await api('POST', 'password', { oldKey: await derive(u, oldPassword), key: await derive(u, password) })).recovery; }
@@ -36,7 +36,7 @@ const writeLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v));
 export const local = { get: (k, d) => readLocal(key(k), d), set: (k, v) => writeLocal(key(k), v), del: (k) => localStorage.removeItem(key(k)) };
 
 async function open(u) {
-  state.user = u; writeLocal('cat:user', u);
+  state.user = u; state.details = new Map(); writeLocal('cat:user', u);
   state.queue = new Map(local.get('queue', []));
   const { items } = await api('GET', 'items');
   state.items = new Map(items.map((i) => [i.k, JSON.parse(i.v)]));
@@ -44,6 +44,26 @@ async function open(u) {
   cache(); flush();
 }
 function apply(k, v) { const m = k.startsWith('detail:') ? state.details : state.items; if (v === null) m.delete(k); else m.set(k, v); }
+// ---------- guests: anyone may sit an exam; their results stay on this device ----------
+const GUEST = 'cat:guest', GUEST_TESTS = 6;
+export function guest(name) { const u = { id: 'guest', guest: true, username: 'guest', name }; writeLocal(GUEST, u); openGuest(u); }
+function openGuest(u) { state.user = u; state.queue = new Map(); state.details = new Map(); state.items = new Map(local.get('items', [])); }
+export function forgetGuest() { for (const k of Object.keys(localStorage)) if (k === GUEST || k.startsWith(GUEST + ':')) localStorage.removeItem(k); if (state.user?.guest) state.user = null; }
+// Everything a guest did, ready to move into the account they create.
+function guestRecords() {
+  const out = readLocal(GUEST + ':items', []);
+  for (const [k] of [...out]) if (k.startsWith('attempt:')) { const d = readLocal(`${GUEST}:detail:${k.slice(8)}`, null); if (d) out.push(['detail:' + k.slice(8), d]); }
+  return out;
+}
+function saveGuest(k, v) {
+  apply(k, v);
+  if (k.startsWith('detail:')) {
+    const old = list('attempt:').sort((a, b) => b[1].ts - a[1].ts).slice(GUEST_TESTS - 1).map(([id]) => id);
+    for (const id of old) { state.items.delete('attempt:' + id); local.del('detail:' + id); for (const [e] of list('err:' + id + '.')) state.items.delete(`err:${id}.${e}`); }
+    if (v === null) local.del(k); else if (!local.set(k, v)) setStatus('full');
+  }
+  if (!local.set('items', [...state.items])) setStatus('full');
+}
 let cacheTimer;
 const cache = () => { clearTimeout(cacheTimer); cacheTimer = setTimeout(() => local.set('items', [...state.items]), 300); };
 
@@ -51,7 +71,8 @@ const cache = () => { clearTimeout(cacheTimer); cacheTimer = setTimeout(() => lo
 export async function resume() {
   try { const { user } = await api('GET', 'me'); await open(user); return true; }
   catch (e) {
-    const u = readLocal('cat:user', null);
+    const u = readLocal('cat:user', null), g = readLocal(GUEST, null);
+    if ((!e.offline || !u) && g) { openGuest(g); return true; }
     if (!e.offline || !u) return false;
     state.user = u; state.queue = new Map(local.get('queue', [])); state.items = new Map(local.get('items', []));
     for (const [k, q] of state.queue) apply(k, q.v);
@@ -63,6 +84,7 @@ export const get = (k, d = null) => state.items.get(k) ?? d;
 export const list = (prefix) => [...state.items].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k.slice(prefix.length), v]);
 let last = 0, timer, busy = false;
 export function set(k, v) {
+  if (state.user?.guest) return saveGuest(k, v);
   last = Math.max(Date.now(), last + 1);
   apply(k, v); state.queue.set(k, { v, t: last });
   if (!local.set('queue', [...state.queue])) setStatus('full'); else setStatus('saving');
@@ -70,7 +92,7 @@ export function set(k, v) {
 }
 export async function flush() {
   clearTimeout(timer);
-  if (busy || !state.user) return;
+  if (busy || !state.user || state.user.guest) return;
   if (!state.queue.size) return setStatus('saved');
   busy = true;
   const batch = []; let size = 0;
@@ -85,6 +107,7 @@ export async function flush() {
 }
 export async function detail(id) {
   const k = 'detail:' + id;
+  if (!state.details.has(k) && state.user?.guest) { const d = local.get(k, null); if (!d) throw new Error('This test record could not be found.'); state.details.set(k, d); }
   if (!state.details.has(k)) { const { items } = await api('GET', 'items?key=' + encodeURIComponent(k)); if (!items[0]) throw new Error('This test record could not be found.'); state.details.set(k, JSON.parse(items[0].v)); }
   return state.details.get(k);
 }

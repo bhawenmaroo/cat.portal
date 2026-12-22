@@ -7,6 +7,8 @@ import { RC1 } from './data/rc1.js';
 import { RC2 } from './data/rc2.js';
 import { JUMBLES, ODD, SUMMARIES, PLACES } from './data/va.js';
 import { OPEN } from './data/open.js';
+import { RC3 } from './data/rc3.js';
+import { PAPERS, PAPER } from './data/papers.js';
 
 export const RC = RC1.flatMap((p, i) => [p, RC2[i]]);
 export const MOCK_RC = 16;                // passages kept for mocks 1-4; the rest are for practice
@@ -24,6 +26,31 @@ function finish(R, base, g) {
   for (let k = 1; opts.length < 4 && k < 12; k++) { const x = right.replace(/(\d+)(?=\D*$)/, (d) => +d + k); if (!opts.includes(x)) opts.push(x); }
   const o = R.shuffle(opts);
   return { ...q, type: 'mc', o, a: o.indexOf(right) };
+}
+// Options with as many digits as the answer, when there are enough of them.
+const sameSize = (list, right) => { const s = list.filter((x) => String(x).length === right.length); return s.length >= 3 ? s : list; };
+// Rewrite a typed-answer question with four options, for papers that had few or no typed answers.
+function withOptions(R, q) {
+  if (q.type === 'mc') return q;
+  let right = String(q.a), wrong, text = q.q;
+  if (q.topic === 'va-jumble') {
+    text = text.replace('Type the correct order, for example 2413.', 'Choose the correct order.');
+    const all = new Set(); while (all.size < 3) { const x = R.shuffle([1, 2, 3, 4]).join(''); if (x !== right) all.add(x); } wrong = [...all];
+  } else if (q.topic === 'va-odd') {
+    text = text.replace('Type the number of the one that does not belong.', 'Which one does not belong?');
+    wrong = R.sample(['1', '2', '3', '4', '5'].filter((x) => x !== right), 3); const name = (x) => 'Sentence ' + x; wrong = wrong.map(name); right = name(right);
+  } else {
+    const a = +q.a, zeros = /0*$/.exec(right)[0].length, step = a === 0 ? 1 : Math.max(10 ** zeros === Math.abs(a) ? Math.abs(a) / 10 : 10 ** zeros, 10 ** (String(Math.abs(a)).length - 2), 1) | 0 || 1;
+    const by = +(/remainder[^]*divided by (\d+)/.exec(q.q)?.[1] || 0), near = [-3, -2, -1, 1, 2, 3, 4].map((k) => a + k * step);
+    wrong = R.sample(by > 3 && a < by ? near.map((x) => ((x % by) + by) % by).filter((x, i, all) => x !== a && all.indexOf(x) === i) : sameSize(near.filter((x) => a < 0 || x > 0), right), 3).map(String);
+  }
+  const o = R.shuffle([right, ...wrong]);
+  return { ...q, q: text, type: 'mc', o, a: o.indexOf(right) };
+}
+// Keep at most `max` typed answers; the rest get options.
+function capTyped(R, items, max) {
+  const typed = R.shuffle(items.map((q, i) => (q.type === 'mc' ? -1 : i)).filter((i) => i >= 0)), change = new Set(typed.slice(max));
+  return items.map((q, i) => (change.has(i) ? withOptions(R, q) : q));
 }
 const quantQ = (R, topic, i) => { const G = QUANT[topic], k = i % G.length; return finish(R, { sec: 'QA', topic, lvl: G[k][0] }, G[k][1](R)); };
 const openQ = (R, [topic, q, opts, sol]) => { const o = R.shuffle([opts[0], ...R.sample(opts.slice(1), 3)]); return { sec: 'QA', topic, lvl: 1, type: 'mc', q, o, a: o.indexOf(opts[0]), sol, src: 'Open question, AQuA-RAT (Apache 2.0)' }; };
@@ -86,7 +113,8 @@ export function topicQuestions(topic, n, seed, own = [], hard = false) {
 const QA_MIX = [['Arithmetic', 8], ['Algebra', 7], ['Geometry', 3], ['Number system', 2], ['Modern maths', 2]];
 function quantSection(R, n = 22) {
   const out = [];
-  for (const [module, k] of QA_MIX) {
+  for (const [module, share] of QA_MIX) {
+    const k = Math.ceil((share * Math.max(22, n)) / 22);
     const pool = R.shuffle(TOPICS.filter((t) => t.sec === 'QA' && t.module === module).flatMap((t) => Array(t.weight).fill(t.id)));
     const picked = [...new Set(pool)].slice(0, k);
     while (picked.length < k) picked.push(R.pick(pool));
@@ -111,9 +139,33 @@ function varcSection(R, n) {
 }
 export function sectionQuestions(sec, n, seed, forMock = false) {
   const R = rng(seed);
-  if (sec === 'QA') return quantSection(R);
-  if (sec === 'DILR') return dilrSection(R);
+  if (sec === 'QA') return capTyped(R, quantSection(R), 8);
+  if (sec === 'DILR') return capTyped(R, dilrSection(R), 11);
   return varcSection(R, forMock ? n : 0);
+}
+
+// ---------- papers in the format of a past year ----------
+const YEAR_RC = [...RC3, ...RC.slice(MOCK_RC)];   // neighbouring years never share a passage
+const passagesFor = (n) => (n >= 40 ? 5 : n >= 30 ? 6 : n >= 24 ? 4 : 3);
+function yearPart(R, kind, n, year) {
+  if (kind === 'QA') return quantSection(R, n);
+  if (kind === 'VARC') {
+    const before = PAPERS.filter((p) => p.year < year).reduce((a, p) => a + passagesFor(p.sections.flatMap((s) => s.parts).find((x) => x[0] === 'VARC')[1]), 0);
+    const k = passagesFor(n), rc = Array.from({ length: k }, (_, i) => rcSet(R, YEAR_RC[(before + i) % YEAR_RC.length])).flat(), kinds = Object.keys(VA_SIZE);
+    const pool = Object.fromEntries(kinds.map((x) => [x, R.shuffle([...Array(VA_SIZE[x]).keys()].slice(VA_MOCK))]));
+    return [...rc, ...R.shuffle(Array.from({ length: n - rc.length }, (_, i) => { const x = kinds[i % 4]; return vaQ(R, x, pool[x][i >> 2]); }))];
+  }
+  const all = Object.keys(DILR), di = R.shuffle(all.filter((t) => t.startsWith('di-'))), lr = R.shuffle(all.filter((t) => t.startsWith('lr-')));
+  const fives = n % 5 === 0 ? n / 5 : n % 4, sets = fives + (n - 5 * fives) / 4, half = Math.min(4, Math.floor(sets / 2));
+  const topics = kind === 'DI' ? di.slice(0, sets) : kind === 'LR' ? lr.slice(0, sets) : R.shuffle([...di.slice(0, half), ...lr.slice(0, sets - half)]);
+  return topics.flatMap((t, i) => dilrSet(R, t, i < fives ? 5 : 4));
+}
+function yearPaper(p, id, spec) {
+  const sections = p.sections.map((s, i) => {
+    const R = rng(`paper-${p.year}-${i}`), items = s.parts.flatMap(([kind, n]) => yearPart(R, kind, n, p.year));
+    return { sec: s.sec, ...(s.name ? { name: s.name } : {}), minutes: s.minutes, items: capTyped(R, items, s.tita ? (s.sec === 'VARC' ? 8 : Math.round(items.length * (s.sec === 'QA' ? 0.36 : 0.5))) : 0) };
+  });
+  return { id, spec, kind: 'paper', title: `CAT ${p.year} format`, sections, mark: [p.right, p.wrong], rated: !!p.rated, ...(sections[0].minutes ? {} : { free: true, minutes: p.minutes }) };
 }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -124,6 +176,7 @@ export function buildTest(spec, own = [], seed = uid()) {
     const n = +x;
     return { id, spec, kind, title: `Full mock ${n}`, sections: ['VARC', 'DILR', 'QA'].map((sec) => ({ sec, minutes: 40, items: sectionQuestions(sec, n, `mock-${n}-${sec}`, true) })) };
   }
+  if (kind === 'paper') return yearPaper(PAPER[x], id, spec);
   if (kind === 'sectional') return one(`${{ QA: 'Quant', DILR: 'DILR', VARC: 'VARC' }[x]} sectional${y ? ' ' + y : ''}`, 40, sectionQuestions(x, +y || 1, `${seed}`), x);
   if (kind === 'mix') {
     const R = rng(seed), n = +y;
@@ -142,17 +195,17 @@ export function isRight(q, ans) {
   const x = clean(ans), y = clean(q.a);
   return x === y || (x !== '' && !isNaN(x) && !isNaN(y) && Math.abs(+x - +y) < 1e-6);
 }
-// +3 right, −1 wrong option, no penalty for a wrong typed answer.
-export const marks = (q, ans) => { const r = isRight(q, ans); return r === null ? 0 : r ? 3 : q.type === 'mc' ? -1 : 0; };
+// By default +3 right, −1 wrong option, no penalty for a wrong typed answer. Older papers carry their own scheme.
+export const marks = (q, ans, [plus, minus] = [3, 1]) => { const r = isRight(q, ans); return r === null ? 0 : r ? plus : q.type === 'mc' ? -minus : 0; };
 
 export function score(test, answers) {
   const secs = test.sections.map((s, i) => {
-    const r = { sec: s.sec, total: s.items.length, right: 0, wrong: 0, skipped: 0, score: 0 };
-    s.items.forEach((q, j) => { const a = answers[i]?.[j], ok = isRight(q, a); r[ok === null ? 'skipped' : ok ? 'right' : 'wrong']++; r.score += marks(q, a); });
+    const r = { sec: s.sec, ...(s.name ? { name: s.name } : {}), total: s.items.length, right: 0, wrong: 0, skipped: 0, score: 0 };
+    s.items.forEach((q, j) => { const a = answers[i]?.[j], ok = isRight(q, a); r[ok === null ? 'skipped' : ok ? 'right' : 'wrong']++; r.score += marks(q, a, test.mark); });
     return r;
   });
   const sum = (k) => secs.reduce((a, s) => a + s[k], 0);
-  return { secs, score: sum('score'), right: sum('right'), wrong: sum('wrong'), skipped: sum('skipped'), total: sum('total'), max: sum('total') * 3 };
+  return { secs, score: sum('score'), right: sum('right'), wrong: sum('wrong'), skipped: sum('skipped'), total: sum('total'), max: sum('total') * (test.mark?.[0] || 3) };
 }
 
 // Rough score-to-percentile points, averaged from public estimates for recent papers. Real cut-offs move by slot and year.
