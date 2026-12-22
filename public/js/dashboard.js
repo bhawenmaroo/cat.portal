@@ -1,5 +1,6 @@
 // The top of the Today page: greeting, the day's liquid bubble, key numbers and shortcuts.
 import { esc } from './ui.js';
+import { PAPERS, SOURCES } from './data/papers.js';
 
 let shown = 0; // where the liquid stood last time, so a new tick rises from there
 
@@ -16,3 +17,10 @@ export function hero({ name, title, lead, done, total, stats }) {
 
 const LINKS = [['exam', 'Today’s exam', '12 questions, 25 minutes', 'QA'], ['board', 'Progress board', 'What you finished, day by day', 'TEST'], ['mistakes', 'Mistakes', 'Win back the marks you lost', 'DILR'], ['syllabus', 'Syllabus', 'Notes and practice by topic', 'VARC']];
 export const shortcuts = () => `<nav class="quick" aria-label="Shortcuts">${LINKS.map(([to, title, sub, tone]) => `<a class="${tone}" href="#/${to}"><i aria-hidden="true"></i><b>${title}</b><span>${sub}</span></a>`).join('')}</nav>`;
+
+// The exam hall on the dashboard: a full mock, today's short exam, twenty years of formats and where the real papers are.
+export const examHall = () => `<section class="card stack hall"><div><h2>Exam hall</h2><p class="muted">Timed like CAT, with sections, marking and explanations. Friends can take an exam without an account.</p></div>
+  <div class="row"><a class="btn" href="#/exam">Choose an exam</a></div>
+  <h3>20 years of CAT formats</h3><p class="muted">Each year copies that paper’s sections, time and marking. The questions are original practice questions.</p>
+  <nav class="years" aria-label="CAT format by year">${[...PAPERS].reverse().map((p) => `<a href="#/exam/year-${p.year}">${p.year}</a>`).join('')}</nav>
+  <h3>Actual past papers, on other sites</h3><nav class="years" aria-label="Past paper sites">${SOURCES.map((s) => `<a href="${s.url}" target="_blank" rel="noopener noreferrer" title="${s.years}">${s.name}</a>`).join('')}</nav></section>`;
