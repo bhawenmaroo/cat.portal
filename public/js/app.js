@@ -73,6 +73,12 @@ const acts = {
   'wat-clock': (b) => startClock(b.dataset.n, +b.dataset.m),
   'essay-del': async (b) => { if (await ask({ title: 'Delete this essay?', body: '<p>This cannot be undone.</p>', yes: 'Delete', danger: true })) { store.set('gwpi:wat.' + b.dataset.id, null); render(true); } },
   'log-del': async (b) => { if (await ask({ title: 'Delete this entry?', body: '<p>This cannot be undone.</p>', yes: 'Delete', danger: true })) { store.set('gwpi:log.' + b.dataset.id, null); render(true); } },
+  'admin-del': async (b) => {
+    const { id, name, user } = b.dataset;
+    if (!(await ask({ title: 'Delete this account?', body: `<p><b>${esc(name)}</b> (${esc(user)}) and all their progress will be permanently deleted. This cannot be undone.</p>`, yes: 'Delete account', danger: true }))) return;
+    try { await store.removeUser(id); } catch (e) { await ask({ title: 'Could not delete the account', body: `<p>${esc(e.message)}</p>`, yes: 'Close', no: '' }); }
+    render(true);
+  },
   month: (b) => { V.setMonth(b.dataset.m); render(true); },
   day: (b) => { V.setMonth(b.dataset.d.slice(0, 7)); history.replaceState(null, '', '#/plan/' + b.dataset.d); render(true); },
   filter: (b) => { filter = b.dataset.f; render(true); },

@@ -145,7 +145,7 @@ const routes = {
     if (isAdmin(env, u)) throw new HttpError(403, 'The owner account cannot be deleted. Remove ADMIN_USERNAME from the settings first.');
     await throttle(db, `delete:${u.id}`, 10, 15);
     if (!/^[0-9a-f]{64}$/.test(b.key || '') || !same(await sha(u.salt + b.key), u.key_hash)) throw new HttpError(403, 'Your password is not right.');
-    await db.batch(['DELETE FROM items WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(u.id)));
+    await removeAccount(db, u.id);
     return json({ ok: true }, 200, { 'set-cookie': cookie('', 0, url) });
   },
 
@@ -154,6 +154,16 @@ const routes = {
   'GET /api/admin': async ({ req, env, db }) => {
     if (!isAdmin(env, await currentUser(req, db))) throw new HttpError(403, 'Only the owner can see this page.');
     return json(await overview(db, env));
+  },
+
+  // The owner removing someone else's account, with everything saved under it.
+  'POST /api/admin/delete': async ({ req, env, db }) => {
+    if (!isAdmin(env, await currentUser(req, db))) throw new HttpError(403, 'Only the owner can do this.');
+    const u = await db.prepare('SELECT * FROM users WHERE id = ?').bind(String((await body(req)).id || '')).first();
+    if (!u) throw new HttpError(404, 'That account no longer exists. Reload the page.');
+    if (isAdmin(env, u)) throw new HttpError(403, 'The owner account cannot be deleted.');
+    await removeAccount(db, u.id);
+    return json({ ok: true });
   },
 
   // Every answer costs the owner money, so it takes an account and there are two daily limits.
@@ -218,6 +228,9 @@ const routes = {
     return json({ ok: true });
   },
 };
+
+const removeAccount = (db, id) =>
+  db.batch(['DELETE FROM items WHERE user_id = ?', 'DELETE FROM sessions WHERE user_id = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(id)));
 
 async function setPassword(db, userId, key) {
   const salt = random(16), recovery = recoveryCode();

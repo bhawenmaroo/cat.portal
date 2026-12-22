@@ -20,7 +20,7 @@ export async function overview(db, env, now = Date.now()) {
   return {
     users: users.results.map((u) => {
       const c = byUser.get(u.id), mine = (taken.get(u.id) || []).sort((a, b) => b.ts - a.ts);
-      return { username: u.username, name: u.display_name, joined: u.created_at, saved: c?.saved ?? null, tasks: c?.tasks ?? 0, tests: mine.length, recent: mine.slice(0, 5) };
+      return { id: u.id, owner: isAdmin(env, u), username: u.username, name: u.display_name, joined: u.created_at, saved: c?.saved ?? null, tasks: c?.tasks ?? 0, tests: mine.length, recent: mine.slice(0, 5) };
     }),
     signupOpen: !!env.SIGNUP_CODE,
     ask: !!env.ANTHROPIC_API_KEY,
