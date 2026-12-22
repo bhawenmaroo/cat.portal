@@ -3,6 +3,7 @@
 import { C, fr, num, permutations, ratio } from '../rng.js';
 import { S, cast, list, solve, table, ul } from './dilr-kit.js';
 import { DILR2 } from './dilr2.js';
+import { DILR3 } from './dilr3.js';
 
 const P5 = permutations([0, 1, 2, 3, 4]), P7 = permutations([0, 1, 2, 3, 4, 5, 6]);
 const settle = (R, make) => { for (let i = 0; i < 500; i++) { const s = make(R); if (s) return s; } throw new Error('set did not settle'); };
@@ -379,5 +380,5 @@ export const DILR = {
   'di-table': [salesTable, missingTable], 'di-chart': [tradeChart], 'di-pie': [budgetPie], 'di-quant': [tokens, cubes],
   'lr-linear': [linear], 'lr-circular': [circular], 'lr-grid': [grid], 'lr-rank': [ranks], 'lr-venn': [venn], 'lr-games': [league], 'lr-network': [network], 'lr-teams': [teams],
 };
-for (const [topic, more] of Object.entries(DILR2)) DILR[topic].push(...more);
+for (const more of [DILR2, DILR3]) for (const [topic, gens] of Object.entries(more)) DILR[topic].push(...gens);
 export const makeSet = (R, topic, which) => { const g = DILR[topic]; return settle(R, which == null ? R.pick(g) : g[which % g.length]); };

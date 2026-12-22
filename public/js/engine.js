@@ -10,6 +10,8 @@ import * as VA2 from './data/va2.js';
 import { OPEN } from './data/open.js';
 import { RC3 } from './data/rc3.js';
 import { RC4 } from './data/rc4.js';
+import { RC5 } from './data/rc5.js';
+import * as VA3 from './data/va3.js';
 import { PAPERS, PAPER } from './data/papers.js';
 import { OMETS, SKILLS, FOUNDATION, ADVANCED } from './data/omet.js';
 import { REASON } from './data/reason.js';
@@ -21,11 +23,11 @@ export const RC = [...pairs.slice(0, 16), ...RC4, ...pairs.slice(16)];
 export const MOCK_RC = 24;                // passages kept for mocks 1-6
 export const FRESH_MOCKS = MOCK_RC / 4;
 const VA_MOCK = 2 * FRESH_MOCKS;          // of each verbal type, two per mock
-const PRACTICE_RC = [...RC.slice(MOCK_RC), ...RC3];
+const PRACTICE_RC = [...RC.slice(MOCK_RC), ...RC3, ...RC5];
 // Kept items come first: 8 from the first bank, then 4 from the second.
 const bank = (a, b) => [...a.slice(0, 8), ...b.slice(0, 4), ...a.slice(8), ...b.slice(4)];
-const JUMBLES = bank(VA1.JUMBLES, VA2.JUMBLES2), ODD = bank(VA1.ODD, VA2.ODD2), SUMMARIES = bank(VA1.SUMMARIES, VA2.SUMMARIES2);
-const PLACES = bank(VA1.PLACES, VA2.PLACES2.flatMap((p, i) => [p, VA2.ENDINGS[i]]));
+const JUMBLES = bank(VA1.JUMBLES, [...VA2.JUMBLES2, ...VA3.JUMBLES3]), ODD = bank(VA1.ODD, [...VA2.ODD2, ...VA3.ODD3]), SUMMARIES = bank(VA1.SUMMARIES, [...VA2.SUMMARIES2, ...VA3.SUMMARIES3]);
+const PLACES = bank(VA1.PLACES, VA2.PLACES2.flatMap((p, i) => [p, VA2.ENDINGS[i]]).concat(VA3.PLACES3));
 
 // Turn { a, w, f } into a finished question: four shuffled options, or a typed answer.
 function finish(R, base, g) {
@@ -152,7 +154,7 @@ function dilrSection(R) {
 function varcSection(R, n) {
   // Mocks 1-6 have passages found nowhere else in the portal; later mocks draw on the whole bank.
   // Sectionals (n = 0) use only the practice pool, so they never give a mock away.
-  const fresh = n >= 1 && n <= FRESH_MOCKS, rc = fresh ? RC.slice((n - 1) * 4, n * 4) : R.sample(n ? [...RC, ...RC3] : PRACTICE_RC, 4);
+  const fresh = n >= 1 && n <= FRESH_MOCKS, rc = fresh ? RC.slice((n - 1) * 4, n * 4) : R.sample(n ? [...RC, ...RC3, ...RC5] : PRACTICE_RC, 4);
   const va = Object.keys(VA_SIZE).flatMap((k) => (fresh ? [2 * n - 2, 2 * n - 1] : R.sample([...Array(VA_SIZE[k]).keys()].slice(n ? 0 : VA_MOCK), 2)).map((i) => vaQ(R, k, i)));
   return [...rc.flatMap((p) => rcSet(R, p)), ...R.shuffle(va)];
 }

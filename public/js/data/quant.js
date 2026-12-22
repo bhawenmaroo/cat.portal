@@ -2,6 +2,7 @@
 // Each entry: [level 1-3, R => ({ q, a, w?, f?, sol })]. No `w` means type-in-the-answer; `f` formats options.
 import { gcd, lcm, fact, C, isInt, num, fr, ratio, rs, count, permutations } from '../rng.js';
 import { QUANT2 } from './quant2.js';
+import { QUANT3 } from './quant3.js';
 
 const pct = (x) => num(x) + '%';
 const sup = (n) => `<sup>${n}</sup>`, sub = (n) => `<sub>${n}</sub>`;
@@ -760,4 +761,4 @@ export const QUANT = {
     }],
   ],
 };
-for (const [topic, more] of Object.entries(QUANT2)) QUANT[topic].push(...more);
+for (const more of [QUANT2, QUANT3]) for (const [topic, gens] of Object.entries(more)) QUANT[topic].push(...gens);
