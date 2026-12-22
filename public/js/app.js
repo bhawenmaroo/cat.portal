@@ -32,6 +32,7 @@ async function render(keep = false) {
   const cur = { topic: 'syllabus', result: 'tests' }[now] || now;
   if (!who || who.guest) app.innerHTML = `<header class="top"><div><a class="brand" href="#/exam"><i></i>CAT 2027 exams</a><span class="grow"></span><a href="#/login" class="small">Log in</a><a href="#/signup" class="small">Create an account</a></div></header><main class="page">${html}</main>`;
   else app.innerHTML = `<header class="top"><div><a class="brand" href="#/today"><i></i>CAT 2027</a><nav class="nav" aria-label="Main">${NAV.map(([k, n]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sync ${store.status()}" id="sync" role="status">${SYNC[store.status()]}</span><button type="button" class="link small" data-ask="general">Ask Claude</button><a href="#/settings" class="small">${esc(store.user().name.split(' ')[0])}</a></div></header><main class="page">${html}</main>`;
+  app.querySelector('main.page')?.classList.toggle('enter', !keep);
   if (keep) { scrollTo(0, y); if (focus) app.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true }); } else scrollTo(0, 0);
   if (now === 'result') board(mine);
   document.title = `${app.querySelector('h1')?.textContent || 'CAT 2027'} · CAT 2027 Portal`;

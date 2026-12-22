@@ -1,5 +1,6 @@
 // Page content. Each view returns HTML; app.js handles clicks.
 import * as store from './store.js';
+import { hero, shortcuts } from './dashboard.js';
 import { SECTIONS, TOPICS, TOPIC, TASKS, TASK, ALL, TESTS } from './syllabus.js';
 import { DEFAULTS, baseline, schedule, dueToday, upcoming, missed, addDays, daysBetween, weekday, localToday } from './scheduler.js';
 import { NOTES } from './data/notes.js';
@@ -91,13 +92,13 @@ export function todayView() {
   const title = before ? `Your plan starts in ${plural(wait, 'day')}` : t > s.end ? 'The plan has ended' : `Day ${daysBetween(s.start, t) + 1} of ${total}`;
   const lead = before ? `The first day is ${niceDate(s.start, { day: 'numeric', month: 'long' })}. You can tick off the first tasks now as a head start, or start the plan today.` : t > s.end ? 'Anything still open is listed below.' : ids.length === 0 ? 'Nothing is planned today. Rest, or bring some work forward.' : left.length ? `${plural(left.length, 'task')} left today, about ${hours(minutes(left))}. CAT is ${plural(exam, 'day')} away.` : 'Everything for today is done.';
   const groups = [...SECS, 'TEST'].map((sec) => [sec, list.filter((id) => TASK[id].sec === sec)]).filter(([, x]) => x.length);
-  return `<div class="head"><h1>${title}</h1><p>${lead}</p></div>
+  return `${hero({ name: store.user().name, title, lead, done: list.filter(isDone).length, total: list.length, stats: [[Math.max(0, exam), 'days to CAT'], [streak(), 'day streak'], [ALL.filter((x) => isDone(x.id)).length, 'tasks finished']] })}
+  ${shortcuts()}
   ${run ? `<div class="note row between"><p><b>${esc(run.test.title)}</b> is unfinished.</p><div class="row"><button class="btn small" data-act="resume">Continue</button><button class="btn ghost small" data-act="discard">Discard</button></div></div>` : ''}
   ${slipped.length ? `<div class="note"><p>${plural(slipped.length, 'task')} from earlier days ${slipped.length === 1 ? 'is' : 'are'} still open. ${s.carry === 'stack' ? 'They have been added to today.' : `They have been spread over the ${plural(Math.max(1, daysBetween(t, s.end) + 1), 'day')} that remain.`}</p></div>` : ''}
-  ${dayProgress(list.filter(isDone).length, list.length, "Today's progress")}
   ${before ? '<div class="row"><button class="btn" data-act="early">Start the plan today</button><a class="btn ghost" href="#/tests">Take a test</a></div>' : ''}
-  <section class="three">${groups.map(([sec, x]) => `<div class="stack ${sec}"><h2 class="sec-h">${sec === 'TEST' ? 'Tests' : SECTIONS[sec].short}<span>${hours(minutes(x))}</span></h2><ul class="tasks">${x.map((id) => taskRow(id)).join('')}</ul></div>`).join('')}</section>
-  <div class="row">${before ? '' : '<button class="btn ghost" data-act="more">Bring work forward</button>'}<a class="btn ghost" href="#/board">See my progress board</a></div>
+  <section class="three today">${groups.map(([sec, x]) => `<div class="stack ${sec}"><h2 class="sec-h">${sec === 'TEST' ? 'Tests' : SECTIONS[sec].short}<span>${hours(minutes(x))}</span></h2><ul class="tasks">${x.map((id) => taskRow(id)).join('')}</ul></div>`).join('')}</section>
+  <div class="row">${before ? '' : '<button class="btn ghost" data-act="more">Bring work forward</button>'}</div>
   <section class="stack"><h2>The road to ${niceDate(s.end, { day: 'numeric', month: 'long' })}</h2><div class="card">${sheet()}</div></section>
   <section class="stack"><h2>What is left</h2><div class="card">${paceTable()}</div></section>`;
 }
