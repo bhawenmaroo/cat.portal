@@ -70,6 +70,7 @@ const acts = {
   resume: () => player.resumeRun(afterTest),
   discard: async () => { if (await ask({ title: 'Discard this test?', body: '<p>Your answers in it will be lost.</p>', yes: 'Discard', danger: true })) { player.discard(); render(true); } },
   more: () => { V.addMore(); render(true); },
+  tomorrow: () => { V.addTomorrow(); render(); },
   early: async () => { if (await ask({ title: 'Start the plan today?', body: '<p>Day 1 becomes today and the work is spread over more days. You can change this in Settings.</p>', yes: 'Start today' })) { store.set('settings', { ...V.settings(), start: V.today() }); V.replanToday(); render(); } },
   'wat-clock': (b) => startClock(b.dataset.n, +b.dataset.m),
   'essay-del': async (b) => { if (await ask({ title: 'Delete this essay?', body: '<p>This cannot be undone.</p>', yes: 'Delete', danger: true })) { store.set('gwpi:wat.' + b.dataset.id, null); render(true); } },

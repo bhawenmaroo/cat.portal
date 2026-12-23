@@ -50,17 +50,34 @@ export function toggleTask(id, keep) {
   if ((keep || was < today()) && !ids.includes(id)) store.set('day:' + was, { ids: [...ids, id] });
   store.set('task:' + id, null);
 }
-export function addMore() {
-  const ids = todayIds(), extra = [], next = [...comingUp().values()].flat();
-  for (const sec of SECS) { const id = next.find((x) => TASK[x].sec === sec); if (id) extra.push(id); }
-  store.set('day:' + today(), { ids: [...ids, ...extra] });
+// Work brought forward from a later day. Each task is marked with the day it was brought forward.
+function bringForward(extra) {
+  const t = today();
+  for (const id of extra) store.set('ahead:' + id, t);
+  store.set('day:' + t, { ids: [...new Set([...todayIds(), ...extra])] });
 }
+export function addMore() {
+  const next = [...comingUp().values()].flat(), extra = [];
+  for (const sec of SECS) { const id = next.find((x) => TASK[x].sec === sec); if (id) extra.push(id); }
+  bringForward(extra);
+}
+// The next day's list: offered once everything for today is ticked.
+export function tomorrowIds() {
+  const have = new Set(todayIds());
+  for (const ids of comingUp().values()) { const fresh = ids.filter((id) => !have.has(id) && !isDone(id)); if (fresh.length) return fresh; }
+  return [];
+}
+export const addTomorrow = () => bringForward(tomorrowIds());
+// Finished on the very day it was brought forward.
+export const doneAhead = () => store.list('ahead:').filter(([id, d]) => store.get('task:' + id) === d).length;
+// A day's own plan. Extra work brought forward and not finished is not counted as missed.
+const planned = (d) => store.get('day:' + d)?.ids.filter((id) => store.get('ahead:' + id) !== d || doneBy(id, d));
 
 export const doneOn = () => { const m = new Map(); for (const [id, d] of store.list('task:')) if (TASK[id]) m.set(d, [...(m.get(d) || []), id]); return m; };
 function dayStates() {
   const by = doneOn(), t = today(), s = settings(), plan = basePlan(), out = [];
   for (const [d, ids] of plan) {
-    const snap = store.get('day:' + d)?.ids, did = by.get(d) || [], mock = ids.some((id) => TASK[id].kind === 'mock');
+    const snap = planned(d), did = by.get(d) || [], mock = ids.some((id) => TASK[id].kind === 'mock');
     let st = 'future';
     if (d <= t) { const doneAll = snap?.length && snap.every((id) => { const x = store.get('task:' + id); return x && x <= d; }); st = doneAll ? 'full' : did.length ? 'part' : d === t ? 'future' : 'missed'; }
     out.push({ d, st, mock, did, ids: snap || ids });
@@ -98,20 +115,22 @@ function paceTable() {
 export function todayView() {
   const t = today(), s = settings(), total = daysBetween(s.start, s.end) + 1, ids = todayIds(), run = unfinished();
   const before = t < s.start, wait = daysBetween(t, s.start), list = dayList(t), left = ids.filter((id) => !isDone(id)), exam = daysBetween(t, s.exam);
-  const slipped = before ? [] : missed(isDone, t, (d) => store.get('day:' + d)?.ids, s);
+  const slipped = before ? [] : missed(isDone, t, planned, s);
   const title = before ? `Your plan starts in ${plural(wait, 'day')}` : t > s.end ? 'The plan has ended' : `Day ${daysBetween(s.start, t) + 1} of ${total}`;
   const lead = before ? `The first day is ${niceDate(s.start, { day: 'numeric', month: 'long' })}. You can tick off the first tasks now as a head start, or start the plan today.` : t > s.end ? 'Anything still open is listed below.' : ids.length === 0 ? 'Nothing is planned today. Rest, or ask for more tasks.' : left.length ? `${plural(left.length, 'task')} left today, about ${hours(minutes(left))}. CAT is ${plural(exam, 'day')} away.` : 'Everything for today is done.';
+  const tomorrow = ids.every(isDone) ? tomorrowIds() : [];
   const order = ['TEST', ...SECS], groups = order.map((sec) => [sec, list.filter((id) => TASK[id].sec === sec)]).filter(([, x]) => x.length);
   const queue = groups.flatMap(([, x]) => x), nextId = queue.find((id) => !isDone(id)), fresh = !store.list('task:').length;
-  return `${hero({ name: store.user().name, title, lead, done: list.filter(isDone).length, total: list.length, stats: [[Math.max(0, exam), 'days to CAT'], [streak(), 'day streak'], [ALL.filter((x) => isDone(x.id)).length, 'tasks finished']] })}
+  return `${hero({ name: store.user().name, title, lead, done: list.filter(isDone).length, total: list.length, stats: [[Math.max(0, exam), 'days to CAT'], [streak(), 'day streak'], [ALL.filter((x) => isDone(x.id)).length, 'tasks finished'], [doneAhead(), 'done ahead']] })}
   ${timersView({ settings: s, today: t })}
   ${fresh ? '<section class="card stack"><h2>New here? It works like this</h2><ol class="three-steps"><li><b>Do the task.</b> Press its button and follow the steps.</li><li><b>Tick it.</b> Press the circle when you have finished.</li><li><b>Come back tomorrow.</b> New tasks are waiting. Missed ones are moved for you.</li></ol></section>' : ''}
   ${nextId ? nextTask(nextId, queue.indexOf(nextId) + 1, queue.length) : ''}
+  ${tomorrow.length ? `<section class="card stack"><h2>Today’s tasks are over</h2><p class="muted">Ready for more? Bring forward ${plural(tomorrow.length, 'task')}, about ${hours(minutes(tomorrow))}, and finish early. What you finish today counts as done ahead.</p><div class="row"><button class="btn" data-act="tomorrow">Give me tomorrow’s tasks</button></div></section>` : ''}
   ${run ? `<div class="note row between"><p><b>${esc(run.test.title)}</b> is unfinished.</p><div class="row"><button class="btn small" data-act="resume">Continue</button><button class="btn ghost small" data-act="discard">Discard</button></div></div>` : ''}
   ${slipped.length ? `<div class="note"><p>${plural(slipped.length, 'task')} from earlier days ${slipped.length === 1 ? 'is' : 'are'} still open. ${s.carry === 'stack' ? 'They have been added to today.' : `They have been spread over the ${plural(Math.max(1, daysBetween(t, s.end) + 1), 'day')} that remain.`}</p></div>` : ''}
   ${before ? '<div class="row"><button class="btn" data-act="early">Start the plan today</button><a class="btn ghost" href="#/tests">Take a test</a></div>' : ''}
   <section class="stack"><h2>${before ? 'Your first tasks' : 'All of today’s tasks'}</h2><div class="three today">${groups.map(([sec, x]) => `<div class="stack ${sec}"><h2 class="sec-h">${sec === 'TEST' ? 'Tests' : SECTIONS[sec].easy}<span>${hours(minutes(x))}</span></h2><ul class="tasks">${x.map((id) => taskRow(id)).join('')}</ul></div>`).join('')}</div></section>
-  <div class="row">${before ? '' : '<button class="btn ghost" data-act="more">Give me more tasks</button>'}</div>
+  <div class="row">${before || tomorrow.length ? '' : '<button class="btn ghost" data-act="more">Give me more tasks</button>'}</div>
   <section class="stack"><h2>Need help with something?</h2>${findBox()}${shortcuts()}</section>
   ${examHall()}
   <details class="card fold" data-topic="road" ${openTopics.has('road') ? 'open' : ''}><summary>See the whole plan and what is left</summary><div class="stack">${sheet()}${paceTable()}</div></details>`;
@@ -256,7 +275,7 @@ export async function reviewView(week) {
   const why = {}; for (const x of attempts()) for (const [k, n] of Object.entries(x.why || {})) why[k] = (why[k] || 0) + n; const whyTop = Object.entries(why).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]);
   const gap = actual - expected;
   return `<div class="head"><h1>Scores and weak topics</h1><p>${t < s.start ? `Your plan starts on ${niceDate(s.start, { day: 'numeric', month: 'long' })}. Weekly figures begin then.` : gap >= -1 ? 'You are on or ahead of the original plan.' : `You are ${Math.abs(gap).toFixed(1)} points behind the original plan, about ${hours((Math.abs(gap) / 100) * total)} of work.`}</p></div>
-  <section class="tiles"><div class="tile"><b>${actual.toFixed(1)}%</b><span>of the plan done, against ${expected.toFixed(1)}% expected</span></div><div class="tile"><b>${plural(streak(), 'day')}</b><span>current study streak</span></div><div class="tile"><b>${sum(attempts().map((x) => (x.right || 0) + (x.wrong || 0))).toLocaleString('en-IN')}</b><span>questions answered</span></div><div class="tile"><b>${ready == null ? '–' : pc(ready)}</b><span>${ready == null ? 'estimated percentile, after your first mock' : `estimated percentile, last ${plural(last3.length, 'mock')}`}</span></div></section>
+  <section class="tiles"><div class="tile"><b>${actual.toFixed(1)}%</b><span>of the plan done, against ${expected.toFixed(1)}% expected</span></div><div class="tile"><b>${plural(streak(), 'day')}</b><span>current study streak</span></div><div class="tile"><b>${plural(doneAhead(), 'task')}</b><span>done ahead of schedule</span></div><div class="tile"><b>${sum(attempts().map((x) => (x.right || 0) + (x.wrong || 0))).toLocaleString('en-IN')}</b><span>questions answered</span></div><div class="tile"><b>${ready == null ? '–' : pc(ready)}</b><span>${ready == null ? 'estimated percentile, after your first mock' : `estimated percentile, last ${plural(last3.length, 'mock')}`}</span></div></section>
   <section class="two"><div class="card stack"><h2>Plan covered, in percent</h2>${upto.length ? lineChart({ labels: upto.map((d) => niceDate(d)), series: [{ name: 'Original plan', color: 'var(--c2)', values: exp }, { name: 'You', color: 'var(--c1)', values: act }], unit: '%', label: 'Share of the plan covered over time, compared with the original plan' }) : '<p class="muted">This chart begins on the first day of your plan.</p>'}</div>
   <div class="card stack"><h2>Mock scores</h2>${mocks.length ? lineChart({ labels: mocks.map((m) => niceDate(m.date)), series: [{ name: 'Score', color: 'var(--c1)', values: mocks.map((m) => m.score) }], ref: { value: s.target, label: `Target ${s.target}` }, label: 'Total score in each full mock with the target line' }) : `<p class="muted">Take a full mock, or log an outside one on the Tests page. Your target is ${s.target} marks, which is about the ${pc(percentile(s.target))} percentile.</p>`}</div></section>
   <section class="stack"><h2>Week by week</h2><div class="card scroll"><table class="list"><thead><tr><th>Week from</th><th>Planned</th><th>Done</th><th>Questions</th><th>Accuracy</th><th>Mocks and sectionals</th><th></th></tr></thead><tbody>${weeks.map((w) => { const x = wk(w); return `<tr><th>${niceDate(w)}</th><td>${x.plan ? hours(x.plan) : '–'}</td><td>${x.done ? hours(x.done) : '–'}</td><td>${x.q}</td><td>${x.acc == null ? '–' : Math.round(x.acc) + '%'}</td><td>${x.tests}</td><td><a href="#/review/${w}">${store.get('review:' + w) ? 'Read notes' : 'Add notes'}</a></td></tr>`; }).join('')}</tbody></table></div></section>

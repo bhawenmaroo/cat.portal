@@ -9,6 +9,7 @@ export async function overview(db, env, now = Date.now()) {
     db.prepare('SELECT id, username, display_name, created_at FROM users ORDER BY created_at'),
     db.prepare(`SELECT user_id,
         SUM(key >= 'task:' AND key < 'task;' AND value IS NOT NULL) AS tasks,
+        SUM(key >= 'ahead:' AND key < 'ahead;' AND EXISTS (SELECT 1 FROM items t WHERE t.user_id = items.user_id AND t.key = 'task:' || substr(items.key, 7) AND t.value = items.value)) AS ahead,
         MAX(updated_at) AS saved
       FROM items GROUP BY user_id`),
     db.prepare(`SELECT user_id, json_extract(value, '$.title') AS title, json_extract(value, '$.score') AS score, json_extract(value, '$.ts') AS ts
@@ -20,7 +21,7 @@ export async function overview(db, env, now = Date.now()) {
   return {
     users: users.results.map((u) => {
       const c = byUser.get(u.id), mine = (taken.get(u.id) || []).sort((a, b) => b.ts - a.ts);
-      return { id: u.id, owner: isAdmin(env, u), username: u.username, name: u.display_name, joined: u.created_at, saved: c?.saved ?? null, tasks: c?.tasks ?? 0, tests: mine.length, recent: mine.slice(0, 5) };
+      return { id: u.id, owner: isAdmin(env, u), username: u.username, name: u.display_name, joined: u.created_at, saved: c?.saved ?? null, tasks: c?.tasks ?? 0, ahead: c?.ahead ?? 0, tests: mine.length, recent: mine.slice(0, 5) };
     }),
     signupOpen: !!env.SIGNUP_CODE,
     ask: !!env.ANTHROPIC_API_KEY,
