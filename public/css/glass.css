@@ -99,3 +99,9 @@ body.testing::before { display: none; } body.testing { background: var(--paper, 
   .hero { grid-template-columns: 1fr auto; gap: 14px; padding: 20px 18px; align-items: center; } .hero h1 { font-size: 1.55rem; } .hero .chips li:nth-child(n+2) { display: none; } .orb { width: 104px; height: 104px; } .orb b { font-size: 1.5rem; } .orb small { font-size: .68rem; } .orb-wrap > p { display: none; }
   .next { padding: 20px 18px; } table.cloze td, table.cloze th { padding: 7px 6px; font-size: .86rem; }
 }
+
+/* countdowns on the Today page */
+.countdown { display: flex; gap: 8px; }
+.countdown span { flex: 1; min-width: 0; display: grid; justify-items: center; padding: 10px 2px; border-radius: 16px; background: var(--glass); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 var(--rim); }
+.countdown b { font-size: clamp(1.3rem, 1rem + 1.6vw, 2rem); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.countdown small { font-size: .7rem; color: var(--muted); }

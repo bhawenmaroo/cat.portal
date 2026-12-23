@@ -10,6 +10,7 @@ import { unfinished } from './player.js';
 import { askAboutQuestion, askAboutTopic } from './tutor.js';
 import { guideFor } from './guide.js';
 import { lessonList, findBox, extras } from './learn.js';
+import { timersView } from './timers.js';
 
 const SECS = ['VARC', 'DILR', 'QA'];
 const openTopics = new Set();
@@ -103,6 +104,7 @@ export function todayView() {
   const order = ['TEST', ...SECS], groups = order.map((sec) => [sec, list.filter((id) => TASK[id].sec === sec)]).filter(([, x]) => x.length);
   const queue = groups.flatMap(([, x]) => x), nextId = queue.find((id) => !isDone(id)), fresh = !store.list('task:').length;
   return `${hero({ name: store.user().name, title, lead, done: list.filter(isDone).length, total: list.length, stats: [[Math.max(0, exam), 'days to CAT'], [streak(), 'day streak'], [ALL.filter((x) => isDone(x.id)).length, 'tasks finished']] })}
+  ${timersView({ settings: s, today: t })}
   ${fresh ? '<section class="card stack"><h2>New here? It works like this</h2><ol class="three-steps"><li><b>Do the task.</b> Press its button and follow the steps.</li><li><b>Tick it.</b> Press the circle when you have finished.</li><li><b>Come back tomorrow.</b> New tasks are waiting. Missed ones are moved for you.</li></ol></section>' : ''}
   ${nextId ? nextTask(nextId, queue.indexOf(nextId) + 1, queue.length) : ''}
   ${run ? `<div class="note row between"><p><b>${esc(run.test.title)}</b> is unfinished.</p><div class="row"><button class="btn small" data-act="resume">Continue</button><button class="btn ghost small" data-act="discard">Discard</button></div></div>` : ''}

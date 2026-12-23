@@ -6,6 +6,7 @@ import * as player from './player.js';
 import { lessonView, readView, guideView, formulasView, findView } from './learn.js';
 import { moreView } from './dashboard.js';
 import { adminView } from './admin.js';
+import { tickTimers } from './timers.js';
 import { TASK, TOPIC } from './syllabus.js';
 import { clean } from './engine.js';
 import { ask, esc } from './ui.js';
@@ -185,7 +186,7 @@ addEventListener('hashchange', async () => {
 });
 // When the date changes while the page is open, bring in the new day's list.
 const newDay = () => { if (store.user() && !store.user().guest && !player.active() && V.today() !== shownDay && document.visibilityState === 'visible' && !document.getElementById('dialog').open) { shownDay = V.today(); render(); } };
-setInterval(newDay, 60000); document.addEventListener('visibilitychange', newDay);
+setInterval(() => { tickTimers(); newDay(); }, 1000); document.addEventListener('visibilitychange', newDay);
 
 const [ok, c] = await Promise.all([store.resume(), store.config().catch(() => null)]);
 cfg = c; setTutor(cfg); render();

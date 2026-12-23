@@ -17,7 +17,7 @@ On Windows, keep the project in a short path such as `C:\code\cat.portal`. The l
 
 ## What a day looks like
 
-The Today page shows one task at a time in plain words, with two or three steps, a score to aim for and one button. The rest of the day's tasks are listed under it. Every task opens something inside the portal: a lesson, practice on that one concept, an essay or a test.
+The Today page shows one task at a time in plain words, with two or three steps, a score to aim for and one button. The rest of the day's tasks are listed under it. A countdown shows when the list next updates (midnight on your device), and another counts down to the CAT date in Settings. Every task opens something inside the portal: a lesson, practice on that one concept, an essay or a test.
 
 The IIMs publish no official syllabus. The one here is built from what past papers have asked, up to CAT 2026. The paragraphs with four blanks that appeared in 2026 are included. The pattern of 2026 comes from published analyses of the paper, and 2027 is not announced yet; the CAT guide in the portal says which facts are which.
 
