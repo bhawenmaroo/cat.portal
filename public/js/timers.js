@@ -4,12 +4,12 @@ import { niceDate } from './ui.js';
 const two = (n) => String(n).padStart(2, '0');
 export function split(ms) {
   const s = Math.max(0, Math.floor(ms / 1000));
-  return { weeks: Math.floor(s / 604800), days: Math.floor(s / 86400) % 7, hours: Math.floor(s / 3600) % 24, minutes: Math.floor(s / 60) % 60, seconds: s % 60 };
+  return { days: Math.floor(s / 86400), hours: Math.floor(s / 3600) % 24, minutes: Math.floor(s / 60) % 60, seconds: s % 60 };
 }
 export const nextMidnight = (now = new Date()) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
 export const startOf = (date) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
 
-const UNITS = { day: ['hours', 'minutes', 'seconds'], exam: ['weeks', 'days', 'hours', 'minutes', 'seconds'] };
+const UNITS = { day: ['hours', 'minutes', 'seconds'], exam: ['days', 'hours', 'minutes', 'seconds'] };
 const cells = (kind, left) => UNITS[kind].map((u) => `<span><b>${two(left[u])}</b><small>${u}</small></span>`).join('');
 const clockFor = (kind, to, label) => `<div class="countdown" role="timer" aria-label="${label}" data-kind="${kind}" data-to="${to}">${cells(kind, split(to - Date.now()))}</div>`;
 
